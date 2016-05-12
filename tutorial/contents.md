@@ -13,7 +13,7 @@ Contents
 
 1.  Insert line before / after - `Ctrl + Shift + Return` / `Ctrl + Return`
 2.  Copy line / Paste from history - `Ctrl + C` / `Ctrl + K, Ctrl + V`
-3.  Delete to beginning / end - `Ctrl + Shift + Backspace` / `Ctrl + K`
+3.  Delete to beginning / end - `Ctrl + Shift + Backspace` / `Ctrl + Shift + Delete`
 4.  Delete / Cut a line - `Ctrl + Shift + K` / `Ctrl + X`
 5.  Soft Undo / Redo - `Ctrl + U` / `Ctrl + Shift + U`
 6.  Upper / lower case - `Ctrl + K, Ctrl + U` / `Ctrl + K, Ctrl + L`
