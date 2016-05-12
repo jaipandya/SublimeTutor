@@ -57,7 +57,7 @@ Revision
 ---------
 
 * Delete to beginning of the line - `Ctrl + Shift + Backspace`
-* Delete to end of the line - `Ctrl + K`
+* Delete to end of the line - `Ctrl + Shift + Delete`
 * Paste from history - `Ctrl + K, Ctrl + V`
 
 Move to next chapter now.
