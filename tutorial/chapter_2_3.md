@@ -2,7 +2,7 @@ Delete to end / beginning of the line
 ======================================
 
 * Delete to beginning of the line - `Cmd + Delete`
-* Delete to end of the line - `Ctrl + K`
+* Delete to end of the line - `fn + Cmd + Delete`
 
 
 Exercise
