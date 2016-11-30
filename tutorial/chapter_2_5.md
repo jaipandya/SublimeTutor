@@ -27,7 +27,7 @@ Revision
 ---------
 
 * Delete to beginning of the line - `Cmd + Delete`
-* Delete to end of the line - `Ctrl + K`
+* Delete to end of the line - `fn + Cmd + Delete`
 * Delete word back - `Option + Delete`
 * Delete a line - `Ctrl + Shift + K`
 * Cut a line - `Cmd + X`

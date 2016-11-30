@@ -30,7 +30,7 @@ Shortcuts you learned in this module
 * Insert line before - `Cmd + Shift + Return`
 * Insert line after - `Cmd + Return`
 * Delete to beginning of the line - `Cmd + Delete`
-* Delete to end of the line - `Ctrl + K`
+* Delete to end of the line - `fn + Cmd + Delete`
 * Delete a line - `Ctrl + Shift + K`
 * Cut a line - `Cmd + X`
 * Soft undo - `Cmd + U`
