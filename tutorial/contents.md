@@ -13,7 +13,7 @@ Contents
 
 1.  Insert line before / after - `Cmd + Return` / `Cmd + Shift + Return`
 2.  Delete word backward / forward - `Option + Delete` / `fn + Option + Delete`
-3.  Delete to beginning / end - `Cmd + Delete` / `Ctrl + K`
+3.  Delete to beginning / end - `Cmd + Delete` / `fn + Cmd + Delete`
 4.  Delete / Cut a line - `Ctrl + Shift + K` / `Cmd + X`
 5.  Soft Undo / Redo - `Cmd + U` / `Cmd + Shift + U`
 6.  Upper / lower case - `Cmd + K, Cmd + U` / `Cmd + K, Cmd + L`
