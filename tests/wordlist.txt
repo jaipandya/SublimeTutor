@@ -1,0 +1,34 @@
+# Words the spelling test accepts in addition to its English dictionary.
+# Keep this list sorted and add only real words, names and technical terms.
+alt
+api
+backtick
+cmd
+ctrl
+def
+diff
+fn
+foo
+github
+goto
+html
+ios
+jai
+json
+macos
+multi
+mutables
+osx
+pandya
+popup
+screenshot
+tarball
+textmate
+uncomment
+unindent
+unindented
+utf
+versa
+vimtutor
+whitespace
+xml

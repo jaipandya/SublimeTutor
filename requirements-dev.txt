@@ -1,0 +1,3 @@
+# Optional tools for the spelling tests (tests/test_spelling.py)
+codespell==2.4.3
+pyspellchecker==0.8.4
