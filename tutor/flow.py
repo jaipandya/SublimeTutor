@@ -11,6 +11,7 @@ steps (one per shortcut, three exercises each, with the keys shown, then
 smaller, then hidden) → quiz → challenge → summary.
 """
 import random
+import time
 
 from . import course, drills, edits, leitner, questions
 
@@ -19,10 +20,15 @@ NEXT_REP_MS = 900       # pause on the green tick before the next exercise
 REVIEW_SIZE = 10
 PRACTICE_SIZE = 10
 
+# Short, varied praise for a finished exercise
+PRAISE = ["Nice.", "Clean.", "Smooth.", "That's it.", "Spot on.", "Easy.", "Sharp.", "Nailed it."]
+
 
 class Coach:
 
-    def __init__(self, progress, shortcuts, day, seed=None, observing=True):
+    def __init__(self, progress, shortcuts, day, seed=None, observing=True, clock=time.monotonic):
+        self.clock = clock
+        self.loaded_at = clock()
         self.progress = progress
         self.shortcuts = shortcuts
         self.day = day
@@ -58,7 +64,21 @@ class Coach:
     def _load(self, buffer, marks=(), note="", editable=True):
         self.commands = []
         self.feedback = None
+        self.loaded_at = self.clock()
         self._emit(do="load", buffer=buffer, marks=list(marks), note=note, editable=editable)
+
+    def _timed(self, skill_id):
+        """Seconds this exercise took, and whether it's a new best for the skill."""
+        seconds = round(self.clock() - self.loaded_at, 1)
+        best = self.progress.setdefault("best", {})
+        record = best.get(skill_id)
+        is_best = record is None or seconds < record
+        if is_best:
+            best[skill_id] = seconds
+        return seconds, is_best and record is not None
+
+    def _praise(self):
+        return self.rng.choice(PRAISE)
 
     def _keyboard_stat(self, keyed):
         if keyed is True:
@@ -154,6 +174,8 @@ class Coach:
     def _step_passed(self, keyed):
         self.rep_done = True
         self._keyboard_stat(keyed)
+        self.feedback["seconds"], self.feedback["best"] = self._timed(self.skill.id)
+        self.feedback["praise"] = self._praise()
         item = questions.item_id(self.skill.id, "do")
         if self.rep == REPS - 1:
             # The last exercise is from memory: it counts as a first review
@@ -177,7 +199,7 @@ class Coach:
     def _start_runner(self, kind, items):
         self.screen = kind
         self.runner = {"kind": kind, "items": list(items), "index": 0, "right": 0,
-                       "results": []}
+                       "results": [], "streak": 0, "best_streak": 0}
         self._ask()
 
     def _start_quiz(self):
@@ -211,6 +233,10 @@ class Coach:
         r["results"].append((q.item, correct))
         if correct:
             r["right"] += 1
+            r["streak"] += 1
+            r["best_streak"] = max(r["best_streak"], r["streak"])
+        else:
+            r["streak"] = 0
         leitner.record(self.progress, q.item, correct, self.chapters_done, self.day)
         self._emit(do="phase", value="next")
         self._save()
@@ -450,6 +476,7 @@ class Coach:
 
     def _do_passed(self, keyed):
         self._keyboard_stat(keyed)
+        self.feedback["seconds"], self.feedback["best"] = self._timed(self.drill.skill)
         self._answered(not self.hinted, keyed=keyed)
         self._emit(do="mark", rows=self._rows_after(), note=course.skill(self.drill.skill)[0].done,
                    good=True)
@@ -498,20 +525,22 @@ def make_challenge(rng):
         mess_b[swap], mess_b[swap + 1] = mess_b[swap + 1], mess_b[swap]
         start = mess_a + mess_b + [head, tail]
         buffer = edits.Buffer(start, 0, 0)
-        # Check: fix it the way the learner would
-        fix = edits.Buffer(start, repeat + 1, 0)
-        fix = edits.delete_line(fix)
-        fix.row = len(group_a) - 1
-        fix = edits.add_line_after(fix)
-        fix.row = len(group_a) + 1 + swap + 1
-        fix = edits.swap_line_up(fix)
-        fix.row = len(group_a) + 1 + len(group_b)
-        fix = edits.join_lines(fix)
+        # The fixes, in order: (row of the cursor, shortcut). Applying them
+        # must rebuild the target exactly.
+        fixes = [(repeat + 1, "delete_line"),
+                 (len(group_a) - 1, "add_line_after"),
+                 (len(group_a) + 1 + swap + 1, "swap_line_up"),
+                 (len(group_a) + 1 + len(group_b), "join_lines")]
+        fix = buffer.copy()
+        for row, skill_id in fixes:
+            fix.row, fix.col = row, 0
+            fix = edits.apply(skill_id, fix)
         if not fix.same_text(edits.Buffer(target)):
             continue
         marks = [repeat + 1, len(mess_a) + swap, len(mess_a) + swap + 1,
                  len(start) - 2, len(start) - 1]
         return {"start": buffer, "target": edits.Buffer(target), "marks": marks, "par": 4,
+                "fixes": fixes,
                 "tasks": ["Delete the repeated line", "Add the missing empty line",
                           "Swap the two lines that are out of order",
                           "Join the broken sentence"]}

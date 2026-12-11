@@ -1,14 +1,11 @@
 """Checks on the package files that Sublime Text and Package Control read."""
 import ast
-import importlib
 import os
 import re
-import sys
-import types
 import unittest
-from unittest import mock
 
 from support import ROOT, read, repo_path, sublime_json, tutorial
+from tutor import course, keys
 
 def top_level_files(extension):
     return sorted(f for f in os.listdir(ROOT) if f.endswith(extension))
@@ -18,7 +15,8 @@ class ResourceFileTests(unittest.TestCase):
 
     def test_resource_files_parse(self):
         names = [f for f in os.listdir(ROOT)
-                 if f.startswith(("Default", "Example", "Main")) or f == "messages.json"]
+                 if f.startswith(("Default", "Example", "Main", "Sublime Tutor."))
+                 or f == "messages.json"]
         for platform in tutorial.PLATFORMS:
             names.append(os.path.join("tutorial", tutorial.load_shortcuts()["vars"][platform]["tutor_dir"],
                                       "sublimetutor.sublime-project"))
@@ -27,11 +25,43 @@ class ResourceFileTests(unittest.TestCase):
             with self.subTest(file=name):
                 sublime_json.load(repo_path(name))
 
-    def test_no_global_key_bindings(self):
-        # Package Control doesn't accept key bindings that apply everywhere,
-        # so the package only ships an example keymap, which Sublime Text
-        # never loads
-        self.assertEqual(top_level_files(".sublime-keymap"), ["Example.sublime-keymap"])
+    def keymaps(self):
+        return {name: sublime_json.load(repo_path(name)) for name in top_level_files(".sublime-keymap")
+                if name.startswith("Default")}
+
+    def test_keymaps_exist_for_every_platform(self):
+        self.assertEqual(sorted(self.keymaps()), ["Default (Linux).sublime-keymap",
+                                                  "Default (OSX).sublime-keymap",
+                                                  "Default (Windows).sublime-keymap"])
+
+    def test_every_key_binding_only_works_in_the_practice_file(self):
+        # Package Control doesn't accept key bindings that apply everywhere.
+        # Sublime Text checks a setting context itself, without calling the
+        # plugin, so these bindings cost nothing outside the practice file.
+        practice = {"key": "setting.sublime_tutor_practice", "operator": "equal", "operand": True}
+        for name, bindings in self.keymaps().items():
+            for binding in bindings:
+                with self.subTest(keymap=name, keys=binding["keys"]):
+                    self.assertEqual(binding["context"][0], practice)
+                    self.assertGreaterEqual(len(binding["context"]), 2)
+
+    def test_observers_match_the_shortcut_table(self):
+        table = tutorial.load_shortcuts()
+        names = {"osx": "OSX", "windows": "Windows", "linux": "Linux"}
+        skills = [s.id for ch in course.CHAPTERS for s in ch.skills]
+        for platform, file_name in names.items():
+            shortcuts = keys.Shortcuts(table, platform)
+            bindings = sublime_json.load(repo_path("Default (%s).sublime-keymap" % file_name))
+            observed = {}
+            for b in bindings:
+                ctx = b["context"][1]
+                if ctx["key"] == "sublime_tutor.pressed":
+                    observed[ctx["operand"]] = b["keys"]
+            with self.subTest(platform=platform):
+                self.assertEqual(sorted(observed), sorted(skills))
+                for skill_id, bound in observed.items():
+                    self.assertEqual(keys.normalize_keys(bound),
+                                     keys.normalize_keys(shortcuts.keys(skill_id)), skill_id)
 
     def test_example_key_bindings_can_be_opened(self):
         base_file = "${packages}/Sublime Tutor/Example.sublime-keymap"
@@ -45,11 +75,19 @@ class ResourceFileTests(unittest.TestCase):
                 walk(item.get("children", []))
         walk(sublime_json.load(repo_path("Main.sublime-menu")))
         walk(sublime_json.load(repo_path("Default.sublime-commands")))
-        self.assertEqual(len(entries), 2)
-        for entry in entries:
+        keymaps = [e for e in entries if e["args"]["base_file"].endswith(".sublime-keymap")]
+        settings = [e for e in entries if e["args"]["base_file"].endswith(".sublime-settings")]
+        self.assertEqual(len(keymaps), 2)
+        self.assertEqual(len(settings), 2)
+        for entry in keymaps:
             with self.subTest(caption=entry["caption"]):
                 self.assertEqual(entry["args"]["base_file"], base_file)
                 self.assertEqual(entry["args"]["user_file"], user_file)
+        for entry in settings:
+            with self.subTest(caption=entry["caption"]):
+                self.assertEqual(entry["args"]["base_file"],
+                                 "${packages}/Sublime Tutor/Sublime Tutor.sublime-settings")
+                self.assertTrue(os.path.isfile(repo_path("Sublime Tutor.sublime-settings")))
 
     def test_commands_used_by_resources_are_defined(self):
         source = read(repo_path("sublime_tutor.py"))
@@ -67,8 +105,9 @@ class ResourceFileTests(unittest.TestCase):
                     used.add(item["command"])
                 walk(item.get("children", []))
         walk(sublime_json.load(repo_path("Main.sublime-menu")))
-        # edit_settings is built into Sublime Text
-        self.assertEqual(used - {"edit_settings"}, defined)
+        # edit_settings is built into Sublime Text; the plugin runs
+        # sublime_tutor_replace itself
+        self.assertEqual(used - {"edit_settings"}, defined - {"sublime_tutor_replace"})
 
     def test_messages(self):
         messages = sublime_json.load(repo_path("messages.json"))
@@ -91,102 +130,32 @@ class ResourceFileTests(unittest.TestCase):
         # The lessons must be real files on disk, so the package is not zipped
         self.assertTrue(os.path.isfile(repo_path(".no-sublime-package")))
 
-    def test_plugin_avoids_syntax_newer_than_python_3_3(self):
-        # Sublime Text 3 and builds before 4205 may run the plugin on Python 3.3
-        tree = ast.parse(read(repo_path("sublime_tutor.py")))
-        newer = (ast.JoinedStr, ast.NamedExpr, ast.AsyncFunctionDef, ast.Await)
-        for node in ast.walk(tree):
-            with self.subTest(node=type(node).__name__):
-                self.assertNotIsInstance(node, newer)
-            if isinstance(node, ast.FunctionDef):
-                self.assertIsNone(node.returns)
-            if isinstance(node, ast.arg):
-                self.assertIsNone(node.annotation)
+    def plugin_files(self):
+        files = [repo_path("sublime_tutor.py")]
+        files += sorted(os.path.join(repo_path("tutor"), f) for f in os.listdir(repo_path("tutor"))
+                        if f.endswith(".py"))
+        return files
 
+    def test_plugin_runs_on_python_3_8(self):
+        # The plugin host for .python-version 3.8 is Python 3.8 or later
+        for path in self.plugin_files():
+            with self.subTest(file=os.path.relpath(path, ROOT)):
+                ast.parse(read(path), feature_version=(3, 8))
 
-class FakeSublime(types.ModuleType):
-    def __init__(self, platform, executable):
-        super().__init__("sublime")
-        self._platform = platform
-        self._executable = executable
-        self.errors = []
-
-    def platform(self):
-        return self._platform
-
-    def executable_path(self):
-        return self._executable
-
-    def error_message(self, message):
-        self.errors.append(message)
-
-
-class PluginTests(unittest.TestCase):
-
-    def load_plugin(self, platform, executable):
-        fake = FakeSublime(platform, executable)
-        plugin_api = types.ModuleType("sublime_plugin")
-        plugin_api.WindowCommand = type("WindowCommand", (), {"__init__": lambda self, window=None: None})
-        with mock.patch.dict(sys.modules, {"sublime": fake, "sublime_plugin": plugin_api}):
-            sys.modules.pop("sublime_tutor", None)
-            sys.path.insert(0, ROOT)
-            try:
-                module = importlib.import_module("sublime_tutor")
-            finally:
-                sys.path.remove(ROOT)
-        return module, fake
-
-    # The value of subprocess.CREATE_NO_WINDOW, which only exists on Windows
-    CREATE_NO_WINDOW = 0x08000000
-
-    def run_command(self, platform, executable):
-        module, fake = self.load_plugin(platform, executable)
-        with mock.patch.object(module.subprocess, "Popen") as popen, \
-                mock.patch.object(module.subprocess, "CREATE_NO_WINDOW",
-                                  self.CREATE_NO_WINDOW, create=True), \
-                mock.patch.object(module, "sublime", fake):
-            module.SublimeTutorCommand().run()
-        return popen, fake
-
-    def test_opens_the_lessons_for_each_platform(self):
-        cases = {
-            "osx": ("/Applications/Sublime Text.app/Contents/MacOS/sublime_text",
-                    "/Applications/Sublime Text.app/Contents/SharedSupport/bin/subl", "macos"),
-            "windows": (r"C:\Program Files\Sublime Text\sublime_text.exe",
-                        r"C:\Program Files\Sublime Text\sublime_text.exe", "windows"),
-            "linux": ("/opt/sublime_text/sublime_text", "/opt/sublime_text/sublime_text", "linux"),
-        }
-        for platform, (executable, program, folder) in cases.items():
-            with self.subTest(platform=platform):
-                popen, fake = self.run_command(platform, executable)
-                self.assertEqual(fake.errors, [])
-                args = popen.call_args[0][0]
-                self.assertEqual(args[0], program)
-                self.assertEqual(args[1], "--project")
-                expected = os.path.realpath(os.path.join(ROOT, "tutorial", folder))
-                self.assertEqual(args[2], os.path.join(expected, "sublimetutor.sublime-project"))
-                self.assertEqual(args[3], os.path.join(expected, "README.md"))
-                self.assertTrue(os.path.isfile(args[2]))
-                self.assertTrue(os.path.isfile(args[3]))
-                # No console window may flash up on Windows
-                flags = popen.call_args[1]["creationflags"]
-                self.assertEqual(flags, self.CREATE_NO_WINDOW if platform == "windows" else 0)
-
-    def test_reports_missing_lessons(self):
-        module, fake = self.load_plugin("osx", "/x/Sublime Text.app/Contents/MacOS/sublime_text")
-        with mock.patch.object(module, "PACKAGE_DIR", "/nonexistent"), \
-                mock.patch.object(module.subprocess, "Popen") as popen, \
-                mock.patch.object(module, "sublime", fake):
-            module.SublimeTutorCommand().run()
-        popen.assert_not_called()
-        self.assertEqual(len(fake.errors), 1)
-
-    def test_tutorial_folders_match_the_build(self):
-        module, _ = self.load_plugin("osx", "")
-        table = tutorial.load_shortcuts()
-        for platform in tutorial.PLATFORMS:
-            with self.subTest(platform=platform):
-                self.assertEqual(module.TUTORIAL_DIRS[platform], table["vars"][platform]["tutor_dir"])
+    def test_only_the_driver_and_plugin_import_sublime(self):
+        # Everything else is pure Python, so the tests can run it
+        for path in self.plugin_files():
+            name = os.path.relpath(path, ROOT)
+            imports = set()
+            for node in ast.walk(ast.parse(read(path))):
+                if isinstance(node, ast.Import):
+                    imports |= {a.name for a in node.names}
+                elif isinstance(node, ast.ImportFrom) and node.module:
+                    imports.add(node.module)
+            with self.subTest(file=name):
+                if name in ("sublime_tutor.py", os.path.join("tutor", "driver.py")):
+                    continue
+                self.assertFalse(imports & {"sublime", "sublime_plugin"}, imports)
 
 
 if __name__ == "__main__":

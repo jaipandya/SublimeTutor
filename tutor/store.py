@@ -17,6 +17,7 @@ def fresh():
         "resume": None,     # {"chapter": id, "phase": …, "step": n, "rep": n}
         "leitner": {},      # see tutor/leitner.py
         "stats": {"keyboard": 0, "other": 0},
+        "best": {},         # skill id -> fastest exercise, in seconds
     }
 
 
@@ -41,6 +42,9 @@ def loads(text):
         progress["leitner"] = {
             k: v for k, v in data["leitner"].items()
             if isinstance(v, dict) and isinstance(v.get("box"), int) and 1 <= v["box"] <= 5}
+    if isinstance(data.get("best"), dict):
+        progress["best"] = {k: v for k, v in data["best"].items()
+                            if isinstance(v, (int, float)) and v >= 0}
     if isinstance(data.get("stats"), dict):
         for key in ("keyboard", "other"):
             if isinstance(data["stats"].get(key), int):

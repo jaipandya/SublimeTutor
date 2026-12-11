@@ -65,6 +65,8 @@ h2 { font-size: 1.15rem; font-weight: bold; margin: 1.4rem 0 0.5rem 0; }
 .note.bad { background-color: color(var(--redish) alpha(0.16)); }
 .note.warn { background-color: color(var(--yellowish) alpha(0.16)); }
 .note .head { font-weight: bold; }
+.best { font-weight: bold; color: var(--orangish); }
+.streak { color: var(--orangish); font-weight: bold; }
 .good .head { color: var(--greenish); }
 .bad .head { color: var(--redish); }
 .warn .head { color: var(--yellowish); }
@@ -105,7 +107,13 @@ UNDO = "undo"
 
 
 def esc(text):
-    return html.escape(text, quote=True)
+    """Text for minihtml: <, > and & escaped. Quotes stay as they are."""
+    return html.escape(text, quote=False)
+
+
+def attr(text):
+    """A value for a single-quoted attribute."""
+    return html.escape(text, quote=False).replace("'", "&apos;").replace('"', "&quot;")
 
 
 def link(text, name, arg=None, cls=None):
@@ -114,7 +122,7 @@ def link(text, name, arg=None, cls=None):
         args["arg"] = arg
     href = "subl:sublime_tutor_action %s" % json.dumps(args)
     klass = ' class="%s"' % cls if cls else ""
-    return "<a%s href='%s'>%s</a>" % (klass, esc(href), text)
+    return "<a%s href='%s'>%s</a>" % (klass, attr(href), text)
 
 
 def caps_html(chords, size="hero"):
@@ -340,6 +348,24 @@ def _feedback(coach, expected_skill=None):
     return ""
 
 
+def _done_line(fb, done, after=""):
+    """'Line added in 1.4 s, with the keyboard. New best!' and what's next."""
+    fb = fb or {}
+    parts = ['<span class="head">%s</span>' % esc(fb.get("praise") or done + ".")]
+    timing = ""
+    if fb.get("seconds") is not None:
+        timing = " %s in %.1f s" % (esc(done), fb["seconds"])
+        if fb.get("keyed") is True:
+            timing += ", with the keyboard"
+        timing += "."
+    parts.append(timing)
+    if fb.get("best"):
+        parts.append(' <span class="best">New best!</span>')
+    if after:
+        parts.append(" " + esc(after))
+    return "".join(parts)
+
+
 def _step(coach):
     s = coach.skill
     ch = coach.chapter
@@ -352,9 +378,12 @@ def _step(coach):
            '<p class="lead">%s</p>' % esc(s.action)]
     if coach.step_done:
         out.append(caps_html(caps, "mid"))
-        out.append('<div class="note good"><span class="head">%s, three times.</span> '
-                   'You did the last one from memory%s.</div>' % (
-                       esc(s.done), "" if not coach.hinted else ", with a hint"))
+        fb = coach.feedback or {}
+        last = (" in %.1f s" % fb["seconds"]) if fb.get("seconds") is not None else ""
+        out.append('<div class="note good"><span class="head">Three for three.</span> '
+                   'The last one from memory%s%s.%s</div>' % (
+                       last, "" if not coach.hinted else ", with the keys shown",
+                       ' <span class="best">New best!</span>' if fb.get("best") else ""))
         out.append("<h2>Why it's worth it</h2><p>%s</p>" % esc(s.why))
         out.append("<h2>A good habit</h2><p>%s</p>" % esc(s.habit))
         out.append('<div class="go">%s <span class="muted small">or press %s</span></div>' % (
@@ -379,8 +408,8 @@ def _step(coach):
     out.append('<p class="reps">Exercise %d of 3 &nbsp;%s</p>' % (coach.rep + 1, dots))
     out.append('<p class="task">%s</p>' % esc(coach.drill.task))
     if coach.rep_done:
-        out.append('<div class="note good"><span class="head">%s.</span> Here comes the next '
-                   'one.</div>' % esc(s.done))
+        out.append('<div class="note good">%s</div>' % _done_line(coach.feedback, s.done,
+                                                               "Here comes the next one."))
     else:
         out.append(_feedback(coach))
     out.append(foot(link("Reset", "reset"), link("Skip", "skip"), link("Home", "home")))
@@ -411,6 +440,11 @@ def _runner_bar(coach):
     return segments(states)
 
 
+def _streak(coach):
+    n = coach.runner["streak"]
+    return ' <span class="streak">%d in a row.</span>' % n if n >= 3 else ""
+
+
 def _runner(coach):
     q = coach.question
     platform = _platform(coach)
@@ -428,8 +462,9 @@ def _runner(coach):
         else:
             sk, _ = course.skill(q.skill)
             if answered["correct"]:
-                how = " With the keyboard." if answered.get("keyed") else ""
-                out.append('<div class="note good"><span class="head">Right.</span>%s</div>' % how)
+                out.append('<div class="note good">%s%s</div>' % (
+                    _done_line(dict(coach.feedback or {}, praise="Right."), sk.done),
+                    _streak(coach)))
             else:
                 out.append('<div class="note warn"><span class="head">Done, with the keys shown.'
                            '</span> It comes back soon, so you can try it from memory.</div>')
@@ -465,8 +500,8 @@ def _runner(coach):
             out.append('<p class="muted small">Press 1 to 4, or click an answer.</p>')
         else:
             if answered["correct"]:
-                out.append('<div class="note good"><span class="head">Right.</span> %s</div>'
-                           % esc(q.explain))
+                out.append('<div class="note good"><span class="head">Right.</span> %s%s</div>'
+                           % (esc(q.explain), _streak(coach)))
             else:
                 out.append('<div class="note bad"><span class="head">Not this time.</span> %s'
                            ' It comes back soon.</div>' % esc(q.explain))

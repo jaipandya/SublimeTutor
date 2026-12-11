@@ -7,7 +7,8 @@ counted both in chapters finished and in days, whichever comes first. A
 wrong answer you were sure of comes back before anything else.
 
 progress["leitner"][item] = {"box": 1..5, "chapter": chapters done when last
-seen, "day": day number when last seen, "priority": True or absent}
+seen, "day": day number when last seen, "missed": True if the last answer was
+wrong, "priority": True if it was wrong but you were sure}
 """
 
 # Chapters, and days, to wait before an item in box N is due. Box 5 is learnt.
@@ -22,8 +23,10 @@ def record(progress, item, correct, chapters_done, day, confident=False):
     if correct:
         entry["box"] = min(entry.get("box", 1) + 1, LEARNT)
         entry.pop("priority", None)
+        entry.pop("missed", None)
     else:
         entry["box"] = 1
+        entry["missed"] = True
         if confident:
             entry["priority"] = True
         else:
@@ -51,11 +54,11 @@ def is_due(entry, chapters_done, day):
 
 
 def due(progress, chapters_done, day):
-    """Items due for review: sure-but-wrong first, then the lowest boxes."""
+    """Items due for review: sure-but-wrong first, then missed, then the lowest boxes."""
     entries = progress.get("leitner", {})
     out = [item for item, e in entries.items() if is_due(e, chapters_done, day)]
-    out.sort(key=lambda item: (not entries[item].get("priority"), entries[item].get("box", 1),
-                               item))
+    out.sort(key=lambda item: (not entries[item].get("priority"), not entries[item].get("missed"),
+                               entries[item].get("box", 1), item))
     return out
 
 

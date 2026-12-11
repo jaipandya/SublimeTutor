@@ -5,6 +5,7 @@ codespell (pip install -r requirements-dev.txt). Each check is skipped when its
 tool is missing. Exercise blocks (fenced code) are skipped, because several
 exercises contain deliberate typos for you to fix.
 """
+import html
 import os
 import re
 import shutil
@@ -39,6 +40,21 @@ def documents():
     messages = repo_path("messages")
     for name in sorted(os.listdir(messages)):
         docs["messages/" + name] = read(os.path.join(messages, name))
+    docs.update(coach_screens())
+    return docs
+
+
+def coach_screens():
+    """The words on every screen the coach shows, without the code samples."""
+    from test_coach import RenderTests  # noqa: E402 (plays a whole chapter)
+    docs = {}
+    player = RenderTests("test_placeholders")
+    for platform in tutorial.PLATFORMS:
+        for name, page in player.screens(platform):
+            page = re.sub(r"<style>.*?</style>", "", page, flags=re.S)
+            page = re.sub(r'<div class="ln[^"]*">.*?</div>', "", page, flags=re.S)
+            text = html.unescape(re.sub(r"<[^>]+>", " ", page))
+            docs["coach/%s/%s" % (platform, name)] = text
     return docs
 
 

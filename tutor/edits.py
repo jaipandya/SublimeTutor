@@ -142,5 +142,9 @@ OPERATIONS = {
 
 def apply(name, buffer, times=1):
     for _ in range(times):
+        if buffer.row >= len(buffer.lines):
+            # On the empty line at the very end there is no line to work on:
+            # the exercises never put the cursor there
+            break
         buffer = OPERATIONS[name](buffer)
     return buffer

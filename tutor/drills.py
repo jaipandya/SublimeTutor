@@ -25,6 +25,17 @@ ORDERED = [
      "Step 4: pick a language", "Step 5: connect to Wi-Fi", "Step 6: enjoy"],
     ["one", "two", "three", "four", "five", "six", "seven", "eight", "nine"],
     ["<html>", "<head>", "<title>Notes</title>", "</head>", "<body>", "</body>", "</html>"],
+    ["Spring", "Summer", "Autumn", "Winter"],
+    ["XS", "S", "M", "L", "XL", "XXL"],
+    ["do", "re", "mi", "fa", "sol", "la", "ti"],
+    ["Plan the trip", "Book the flights", "Pack the bags", "Fly out", "Explore",
+     "Fly home", "Share the photos"],
+    ["Clone the repository", "Install the dependencies", "Run the tests", "Fix the bug",
+     "Run the tests again", "Open a pull request"],
+    ["Alpha", "Beta", "Release candidate", "Stable release"],
+    ["Ready", "Set", "Go"],
+    ["Chapter 1: The beginning", "Chapter 2: The journey", "Chapter 3: The storm",
+     "Chapter 4: The return", "Chapter 5: The end"],
 ]
 
 # Short lists to add to, copy from and tidy.
@@ -42,7 +53,15 @@ LISTS = [
     ["- [ ] Write the outline", "- [ ] Find three sources", "- [ ] Draft the intro",
      "- [ ] Ask for feedback", "- [ ] Proofread"],
     ["const width = 800;", "const height = 600;", "const margin = 20;", "const color = 'teal';",
-     "const speed = 2;"],
+     "const speed = 2;", "const lives = 3;"],
+    ["guitar", "piano", "violin", "drums", "trumpet", "cello", "flute", "harp"],
+    ["SELECT name", "FROM users", "WHERE active = 1", "ORDER BY name", "LIMIT 10"],
+    ["Paris", "Lisbon", "Kyoto", "Nairobi", "Lima", "Oslo", "Hanoi", "Toronto"],
+    ["<li>Home</li>", "<li>About</li>", "<li>Blog</li>", "<li>Projects</li>", "<li>Contact</li>"],
+    ["oats", "honey", "blueberries", "yogurt", "almonds", "banana", "cinnamon"],
+    ["git status", "git diff", "git log --oneline", "git stash", "git pull --rebase"],
+    ["Sleep eight hours", "Drink more water", "Walk after lunch", "Read before bed",
+     "Stretch in the morning"],
 ]
 
 # Sentences broken in two, for Join Lines.
@@ -88,6 +107,13 @@ def _pick(rng, pool, lo, hi):
     return list(items[first:first + n])
 
 
+def _mix(rng, lo, hi):
+    """lo..hi different items from one list, in any order: lists to add to and tidy."""
+    items = rng.choice(LISTS)
+    n = rng.randint(min(lo, len(items)), min(hi, len(items)))
+    return rng.sample(items, n)
+
+
 def _cursor(rng, line):
     return rng.randint(0, len(line))
 
@@ -99,7 +125,7 @@ def _make(skill, rng, lines, row, task, note, times=1, marks=None):
 
 
 def add_line_after(rng, level):
-    lines = _pick(rng, LISTS, 4 + level, 6 + level)
+    lines = _mix(rng, 4 + level, 6 + level)
     row = rng.randint(0, len(lines) - 2)
     return _make("add_line_after", rng, lines, row,
                  "Add an empty line below the outlined line.",
@@ -107,15 +133,16 @@ def add_line_after(rng, level):
 
 
 def add_line_before(rng, level):
-    lines = _pick(rng, LISTS, 4 + level, 6 + level)
-    row = rng.randint(1, len(lines) - 1)
+    lines = _mix(rng, 4 + level, 6 + level)
+    # Not the last line: there, moving the line down looks just the same
+    row = rng.randint(1, len(lines) - 2)
     return _make("add_line_before", rng, lines, row,
                  "Add an empty line above the outlined line.",
                  "add a line above this one")
 
 
 def duplicate_line(rng, level):
-    lines = _pick(rng, LISTS, 4 + level, 6 + level)
+    lines = _mix(rng, 4 + level, 6 + level)
     row = rng.randint(0, len(lines) - 1)
     return _make("duplicate_line", rng, lines, row,
                  "Make a copy of the outlined line, right below it.",
@@ -123,7 +150,7 @@ def duplicate_line(rng, level):
 
 
 def delete_line(rng, level):
-    lines = _pick(rng, LISTS, 4 + level, 6 + level)
+    lines = _mix(rng, 4 + level, 6 + level)
     # A line that appears twice: delete the repeat
     row = rng.randint(1, len(lines) - 1)
     source = rng.randint(0, row - 1)
