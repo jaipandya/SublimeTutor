@@ -15,9 +15,14 @@ I always believed that the best way to learn anything is by doing it. On the
 path of learning Sublime Text, I realized that, this being an editor, there
 could be a tutor which teaches all of its features inside Sublime Text itself.
 
-Start Sublime Tutor from the Help menu (Help > Sublime Tutor), from the
-command palette (Sublime Tutor: Start), or with the keyboard shortcut
-Ctrl + Alt + K (Ctrl + Option + K on macOS).
+To start Sublime Tutor, open the command palette with Cmd + Shift + P on macOS
+(Ctrl + Shift + P on Windows and Linux), type "tutor" and pick
+"Sublime Tutor: Start". You can also use the Help menu (Help > Sublime Tutor).
+
+Sublime Tutor doesn't add a keyboard shortcut of its own. To start it with
+Ctrl + Alt + K (Ctrl + Option + K on macOS), pick
+"Preferences: Sublime Tutor Key Bindings" in the command palette, copy the
+example binding into your key bindings file and save it.
 
 The tutorial is written for Sublime Text 4 and comes in three editions, for
 macOS, Windows and Linux. Sublime Tutor opens the one for your computer.

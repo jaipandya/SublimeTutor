@@ -10,9 +10,6 @@ from unittest import mock
 
 from support import ROOT, read, repo_path, sublime_json, tutorial
 
-PLATFORM_FILE_NAMES = {"osx": "OSX", "windows": "Windows", "linux": "Linux"}
-
-
 def top_level_files(extension):
     return sorted(f for f in os.listdir(ROOT) if f.endswith(extension))
 
@@ -20,7 +17,8 @@ def top_level_files(extension):
 class ResourceFileTests(unittest.TestCase):
 
     def test_resource_files_parse(self):
-        names = [f for f in os.listdir(ROOT) if f.startswith(("Default", "Main")) or f == "messages.json"]
+        names = [f for f in os.listdir(ROOT)
+                 if f.startswith(("Default", "Example", "Main")) or f == "messages.json"]
         for platform in tutorial.PLATFORMS:
             names.append(os.path.join("tutorial", tutorial.load_shortcuts()["vars"][platform]["tutor_dir"],
                                       "sublimetutor.sublime-project"))
@@ -29,10 +27,29 @@ class ResourceFileTests(unittest.TestCase):
             with self.subTest(file=name):
                 sublime_json.load(repo_path(name))
 
-    def test_keymaps_exist_for_every_platform(self):
-        for platform in PLATFORM_FILE_NAMES.values():
-            with self.subTest(platform=platform):
-                self.assertTrue(os.path.isfile(repo_path("Default (%s).sublime-keymap" % platform)))
+    def test_no_global_key_bindings(self):
+        # Package Control doesn't accept key bindings that apply everywhere,
+        # so the package only ships an example keymap, which Sublime Text
+        # never loads
+        self.assertEqual(top_level_files(".sublime-keymap"), ["Example.sublime-keymap"])
+
+    def test_example_key_bindings_can_be_opened(self):
+        base_file = "${packages}/Sublime Tutor/Example.sublime-keymap"
+        user_file = "${packages}/User/Default (${platform}).sublime-keymap"
+        entries = []
+
+        def walk(items):
+            for item in items:
+                if item.get("command") == "edit_settings":
+                    entries.append(item)
+                walk(item.get("children", []))
+        walk(sublime_json.load(repo_path("Main.sublime-menu")))
+        walk(sublime_json.load(repo_path("Default.sublime-commands")))
+        self.assertEqual(len(entries), 2)
+        for entry in entries:
+            with self.subTest(caption=entry["caption"]):
+                self.assertEqual(entry["args"]["base_file"], base_file)
+                self.assertEqual(entry["args"]["user_file"], user_file)
 
     def test_commands_used_by_resources_are_defined(self):
         source = read(repo_path("sublime_tutor.py"))
@@ -50,7 +67,8 @@ class ResourceFileTests(unittest.TestCase):
                     used.add(item["command"])
                 walk(item.get("children", []))
         walk(sublime_json.load(repo_path("Main.sublime-menu")))
-        self.assertEqual(used, defined)
+        # edit_settings is built into Sublime Text
+        self.assertEqual(used - {"edit_settings"}, defined)
 
     def test_messages(self):
         messages = sublime_json.load(repo_path("messages.json"))
@@ -118,9 +136,14 @@ class PluginTests(unittest.TestCase):
                 sys.path.remove(ROOT)
         return module, fake
 
+    # The value of subprocess.CREATE_NO_WINDOW, which only exists on Windows
+    CREATE_NO_WINDOW = 0x08000000
+
     def run_command(self, platform, executable):
         module, fake = self.load_plugin(platform, executable)
         with mock.patch.object(module.subprocess, "Popen") as popen, \
+                mock.patch.object(module.subprocess, "CREATE_NO_WINDOW",
+                                  self.CREATE_NO_WINDOW, create=True), \
                 mock.patch.object(module, "sublime", fake):
             module.SublimeTutorCommand().run()
         return popen, fake
@@ -145,6 +168,9 @@ class PluginTests(unittest.TestCase):
                 self.assertEqual(args[3], os.path.join(expected, "README.md"))
                 self.assertTrue(os.path.isfile(args[2]))
                 self.assertTrue(os.path.isfile(args[3]))
+                # No console window may flash up on Windows
+                flags = popen.call_args[1]["creationflags"]
+                self.assertEqual(flags, self.CREATE_NO_WINDOW if platform == "windows" else 0)
 
     def test_reports_missing_lessons(self):
         module, fake = self.load_plugin("osx", "/x/Sublime Text.app/Contents/MacOS/sublime_text")
