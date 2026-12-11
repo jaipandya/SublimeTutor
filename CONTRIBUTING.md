@@ -8,6 +8,8 @@ repository is organized and how to check your changes.
 How the lessons are made
 -------------------------
 
+All changes, for every platform, go to the `master` branch.
+
 The tutorial is written once and generated for each platform:
 
 * `source/tutorial/` holds the lessons, written as templates. **Edit these.**
