@@ -1,283 +1,404 @@
-<!DOCTYPE html>
-<!--[if IE 8 ]><html class="ie" xmlns="http://www.w3.org/1999/xhtml" xml:lang="en-US" lang="en-US"> <![endif]-->
-<!--[if (gte IE 9)|!(IE)]><!--><html xmlns="http://www.w3.org/1999/xhtml" xml:lang="en-US" lang="en-US"><!--<![endif]-->
+<!doctype html>
+<html lang="en">
 <head>
-	<meta charset="utf-8">
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Sublime Tutor: learn Sublime Text 4 by pressing the keys</title>
+  <meta name="description" content="Sublime Tutor is a free, interactive tutorial that runs inside Sublime Text 4. Eight modules of hands-on lessons teach you over 100 keyboard shortcuts on macOS, Windows and Linux.">
+  <meta name="color-scheme" content="dark light">
+  <meta name="theme-color" content="#131417" media="(prefers-color-scheme: dark)">
+  <meta name="theme-color" content="#f3eee3" media="(prefers-color-scheme: light)">
+  <meta name="google-site-verification" content="vWbUVP69t0VLXA1-Wp2wPtY8ViC1313ZOhGUpsbOOFg">
+  <link rel="canonical" href="https://sublimetutor.com/">
 
-	<title>Sublime Tutor - An interactive in-editor keyboard shortcuts tutorial for Sublime Text 3</title>
+  <link rel="icon" href="favicon.ico" sizes="any">
+  <link rel="icon" href="images/favicon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="images/apple-touch-icon.png">
 
-	<!-- Behavioral Meta Data -->
-	<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+  <meta property="og:type" content="website">
+  <meta property="og:url" content="https://sublimetutor.com/">
+  <meta property="og:title" content="Sublime Tutor: learn Sublime Text 4 by pressing the keys">
+  <meta property="og:description" content="A free, interactive tutorial that runs inside Sublime Text 4, for macOS, Windows and Linux.">
+  <meta property="og:image" content="https://sublimetutor.com/images/og.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="Sublime Tutor: learn Sublime Text 4 by pressing the keys">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:creator" content="@jaipandya">
 
-	<!-- Core Meta Data -->
-	<meta name="description" content="This tutorial is inspired from classic vimtutor. You will get to learn some handy shortcuts to work with Sublime Text 3. By the end of this tutorial, you would be familiar with ST's most important and frequently used shortcuts and features.">
-	<meta name="keywords" content="sublime tutor, tutorial, sublime text 3, sublime text, shortcuts, learn, skills, computer programming">
-
-	<!-- Favicon -->
-	<link rel="shortcut icon" href="favicon.ico" type="image/png">
-	
-	<link rel="apple-touch-icon" sizes="57x57" href="icons/apple-icon-57x57.png">
-	<link rel="apple-touch-icon" sizes="60x60" href="icons/apple-icon-60x60.png">
-	<link rel="apple-touch-icon" sizes="72x72" href="icons/apple-icon-72x72.png">
-	<link rel="apple-touch-icon" sizes="76x76" href="icons/apple-icon-76x76.png">
-	<link rel="apple-touch-icon" sizes="114x114" href="icons/apple-icon-114x114.png">
-	<link rel="apple-touch-icon" sizes="120x120" href="icons/apple-icon-120x120.png">
-	<link rel="apple-touch-icon" sizes="144x144" href="icons/apple-icon-144x144.png">
-	<link rel="apple-touch-icon" sizes="152x152" href="icons/apple-icon-152x152.png">
-	<link rel="apple-touch-icon" sizes="180x180" href="icons/apple-icon-180x180.png">
-	<link rel="icon" type="image/png" sizes="192x192"  href="icons/android-icon-192x192.png">
-	<link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32x32.png">
-	<link rel="icon" type="image/png" sizes="96x96" href="icons/favicon-96x96.png">
-	<link rel="icon" type="image/png" sizes="16x16" href="icons/favicon-16x16.png">
-	<link rel="manifest" href="/manifest.json">
-	<meta name="msapplication-TileColor" content="#ffffff">
-	<meta name="msapplication-TileImage" content="icons/ms-icon-144x144.png">
-	<meta name="theme-color" content="#ffffff">
-	
-	<meta name="google-site-verification" content="vWbUVP69t0VLXA1-Wp2wPtY8ViC1313ZOhGUpsbOOFg" />
-
-	<!-- Open graph, twitter cards -->
-	<meta name="twitter:card" content="summary_large_image">
-	<meta name="twitter:site" content="@sublimetutor">
-	<meta name="twitter:creator" content="@jaipandya">
-	<meta name="twitter:title" content="Sublime Tutor - A free and interactive, in-editor tutor for Sublime Text 3">
-	<meta name="twitter:description" content="This tutorial is inspired from classic vimtutor. You will get to learn some handy shortcuts to work with Sublime Text 3. By the end of this tutorial, you would be familiar with ST's most important and frequently used shortcuts and features.">
-	<meta name="twitter:image" content="https://sublimetutor.com/images/sublimetutor.jpg">
-
-	<meta property="og:url" content="https://sublimetutor.com">
-	<meta property="og:type" content="website">
-	<meta property="og:title" content="Sublime Tutor - A free and interactive, in-editor tutor for Sublime Text 3" />
-	<meta property="og:description" content="This tutorial is inspired from classic vimtutor. You will get to learn some handy shortcuts to work with Sublime Text 3. By the end of this tutorial, you would be familiar with ST's most important and frequently used shortcuts and features.">
-	<meta property="og:image" content="https://sublimetutor.com/images/sublimetutor.jpg">
-
-	<meta property="fb:admins" content="621098783">
-
-	<!--[if lt IE 9]>
-		<script src="http://html5shim.googlecode.com/svn/trunk/html5.js"></script>
-	<![endif]-->
-
-	<!-- Fonts -->
-	<link href='https://fonts.googleapis.com/css?family=Montserrat' rel='stylesheet' type='text/css'>
-	<link href='https://fonts.googleapis.com/css?family=Cardo' rel='stylesheet' type='text/css'>
-
-	<!-- Styles -->
-	<link rel="stylesheet" type="text/css" href="css/loader.css"/>
-	<link rel="stylesheet" type="text/css" href="css/framework.css"/>
-	<link rel="stylesheet" type="text/css" href="css/style.css"/>
-
-	<!--[if lt IE 9]>
-		<link rel="stylesheet" type="text/css" href="css/ie.css" />
-	<![endif]-->
-
-	<!-- Javascript -->
-	<script src="js/modernizr.js"></script>
-	<script src="js/jquery.js"></script>
-	<script>
-	!function(){window.onload=function(){var a=document.createElement("script");a.src='https://resend.io/widget.js',a.async=!0,a.onload=function(){__init('RAs2Ns5VGRESmIvw')},document.getElementsByTagName("head")[0].appendChild(a)}}();
-	</script>
-	<!-- Facebook Pixel Code -->
-	<script>
-	!function(f,b,e,v,n,t,s){if(f.fbq)return;n=f.fbq=function(){n.callMethod?
-	n.callMethod.apply(n,arguments):n.queue.push(arguments)};if(!f._fbq)f._fbq=n;
-	n.push=n;n.loaded=!0;n.version='2.0';n.queue=[];t=b.createElement(e);t.async=!0;
-	t.src=v;s=b.getElementsByTagName(e)[0];s.parentNode.insertBefore(t,s)}(window,
-	document,'script','https://connect.facebook.net/en_US/fbevents.js');
-
-	fbq('init', '1579965565629253');
-	fbq('track', "PageView");
-	</script>
-	<noscript><img height="1" width="1" style="display:none"
-	src="https://www.facebook.com/tr?id=1579965565629253&ev=PageView&noscript=1"
-/></noscript>
-<!-- End Facebook Pixel Code -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Mona+Sans:ital,wdth,wght@0,75..125,200..900;1,75..125,200..900&family=JetBrains+Mono:wght@400;500;600&display=swap">
+  <link rel="stylesheet" href="assets/site.css">
+  <script>document.documentElement.classList.add("js")</script>
+  <script src="assets/shortcuts.js" defer></script>
+  <script src="assets/site.js" defer></script>
 </head>
 <body>
-	<section id="hero" class="dark">
-		<ul id="scene" class="scene"
-			data-friction-x="0.1"
-			data-friction-y="0.1"
-			data-scalar-x="25"
-			data-scalar-y="15"
-			>
+  <a class="skip" href="#main">Skip to content</a>
 
-			<li class="layer" data-depth="1.00">
-				<div class="depth-5 fade"><p>console</p></div>
-			</li>
-			<li class="layer" data-depth="0.80">
-				<div class="depth-4 fade"><p>find in project</p></div>
-			</li>
-			<li class="layer" data-depth="0.60">
-				<div class="depth-3 flake1 fade"><p>goto definition</p></div>
-				<div class="depth-3 flake2 fade"><p>goto matching bracket</p></div>
-				<div class="depth-3 flake3 fade"><p>code fold / unfold</p></div>
-				<div class="depth-3 flake4 fade"><p>move in history</p></div>
-			</li>
-			<li class="layer" data-depth="0.50">
-				<div class="depth-2 flake1 fade"><p>multiple selection</p></div>
-				<div class="depth-2 flake2 fade"><p>column selection</p></div>
-			</li>
-			<li class="layer" data-depth="0.40">
-				<div class="depth-1 flake1 fade"><p>goto anywhere</p></div>
-				<div class="depth-1 flake2 fade"><p>upper / lower Case</p></div>
-				<div class="depth-1 flake3 fade"><p>duplicate a line</p></div>
-				<div class="depth-1 flake4 fade"><p>bubble a line up and down</p></div>
-			</li>
-			<li class="layer" data-depth="0" data-0="opacity: 1;" data-top-bottom="opacity: 0;">
-				<div class="hero-content">
-					<h1><img class="has-retina" src="images/logo.png" alt="Sublime Tutor"> Sublime Tutor</h1>
-					<p class="sub-title">An interactive in-editor keyboard shortcuts <br> tutorial for Sublime Text 3</p>
-					<p><a class="btn btn-2 btn-2b" href="https://packagecontrol.io/packages/Sublime%20Tutor" onClick="fbq('track', 'Download')"> Download </a></p>
-					<img class="hero-image-bg"src="images/sublimetutor.jpg">
-				</div>
-				<div>
+  <header class="top">
+    <a class="brand" href="#top" aria-label="Sublime Tutor home">
+      <img src="images/logo.png" srcset="images/logo.png 1x, images/logo@2x.png 2x" width="36" height="36" alt="">
+      <span>Sublime Tutor</span>
+    </a>
+    <nav aria-label="Main">
+      <a href="#lessons">Lessons</a>
+      <a href="#try">Try it</a>
+      <a href="#install">Install</a>
+      <a href="https://github.com/jaipandya/SublimeTutor">GitHub</a>
+    </nav>
+    <fieldset class="platform">
+      <legend class="visually-hidden">Show shortcuts for</legend>
+      <label><input type="radio" name="platform" value="osx"><span>macOS</span></label>
+      <label><input type="radio" name="platform" value="windows" checked><span>Windows</span></label>
+      <label><input type="radio" name="platform" value="linux"><span>Linux</span></label>
+    </fieldset>
+  </header>
 
-				</div>
-			</li>
+  <main id="main">
+    <section class="hero" id="top">
+      <div class="hero-copy">
+        <p class="eyebrow"><span class="dot" aria-hidden="true"></span> Version 2.0 · now for Sublime Text 4</p>
+        <h1>Learn Sublime Text <em>by pressing the&nbsp;keys.</em></h1>
+        <p class="lede">
+          Sublime Tutor is a free tutorial that runs <strong>inside the editor</strong>.
+          Every lesson is a real file with an exercise to try right away, the way
+          vimtutor teaches Vim. No videos, no cheat sheets, no switching windows.
+        </p>
+        <div class="actions">
+          <a class="button primary" href="#install">Install it free</a>
+          <a class="button ghost" href="#try">Try a shortcut here <span aria-hidden="true">↓</span></a>
+        </div>
+        <ul class="facts" aria-label="At a glance">
+          <li><b>8</b> modules</li>
+          <li><b>45</b> hands-on lessons</li>
+          <li><b>100+</b> shortcuts</li>
+          <li><b>3</b> platforms</li>
+        </ul>
+      </div>
 
-		</ul>
-		<a id="action" href="#intro" data-depth="0.30" data-0="opacity: 1;" data--400-top="opacity: 0;"></a>
-	</section>
+      <figure class="window" aria-label="Sublime Tutor open in Sublime Text, with Goto Anything finding the first chapter">
+        <div class="window-bar" aria-hidden="true">
+          <span class="lights"><i></i><i></i><i></i></span>
+          <span class="tab is-active">README.md</span>
+          <span class="tab">chapter_1.md</span>
+        </div>
+        <div class="window-body" aria-hidden="true">
+          <aside class="sidebar">
+            <p class="folder">▾ <span data-dir>windows</span></p>
+            <p>▸ code</p>
+            <p class="is-hit">chapter_1.md</p>
+            <p>chapter_2.md</p>
+            <p>chapter_2_1.md</p>
+            <p>chapter_2_2.md</p>
+            <p>chapter_2_3.md</p>
+            <p>chapter_2_4.md</p>
+            <p>chapter_2_5.md</p>
+            <p>chapter_2_6.md</p>
+            <p>contents.md</p>
+          </aside>
+          <div class="code">
+            <ol>
+              <li><span class="h">Navigate to the first chapter</span></li>
+              <li><span class="h">------------------------------</span></li>
+              <li></li>
+              <li>The first feature you'll learn is Goto</li>
+              <li>Anything. Press <span class="k" data-k="goto_anything" data-plain>Ctrl + P</span> and type</li>
+              <li><span class="k">`c1md`</span>. Goto Anything shows every</li>
+              <li>file whose name contains those letters</li>
+              <li>in that order.</li>
+              <li></li>
+              <li>Use the <span class="k">`Down`</span> and <span class="k">`Up`</span> arrow keys</li>
+              <li>until <span class="k">`chapter_1.md`</span> is highlighted.</li>
+            </ol>
+            <div class="palette">
+              <p class="query"><span class="typed">c1md</span><span class="caret"></span></p>
+              <p class="row is-selected"><span><b>c</b>hapter_<b>1</b>.<b>md</b></span><small><span data-dir>windows</span>/chapter_1.md</small></p>
+              <p class="row"><span><b>c</b>hapter_2_<b>1</b>.<b>md</b></span><small><span data-dir>windows</span>/chapter_2_1.md</small></p>
+              <p class="row"><span><b>c</b>hapter_3_<b>1</b>.<b>md</b></span><small><span data-dir>windows</span>/chapter_3_1.md</small></p>
+            </div>
+          </div>
+        </div>
+        <figcaption class="window-status" aria-hidden="true">
+          <span>Line 5, Column 18</span><span>Spaces: 2</span><span>Markdown</span>
+        </figcaption>
+      </figure>
+    </section>
 
-	<section id="intro" class="container center padded">
+    <section class="strip" aria-label="A few of the shortcuts you will learn">
+      <div class="strip-track">
+        <ul>
+          <li><kbd data-k="goto_anything">Ctrl + P</kbd> Goto Anything</li>
+          <li><kbd data-k="find_under_expand">Ctrl + D</kbd> Next occurrence</li>
+          <li><kbd data-k="command_palette">Ctrl + Shift + P</kbd> Command palette</li>
+          <li><kbd data-k="split_into_lines">Ctrl + Shift + L</kbd> Split into lines</li>
+          <li><kbd data-k="swap_line_up">Ctrl + Shift + Up</kbd> Move line up</li>
+          <li><kbd data-k="goto_definition">F12</kbd> Goto Definition</li>
+          <li><kbd data-k="find_in_files">Ctrl + Shift + F</kbd> Find in Files</li>
+          <li><kbd data-k="join_lines">Ctrl + Shift + J</kbd> Join lines</li>
+          <li><kbd data-k="expand_smart">Ctrl + Shift + A</kbd> Expand selection</li>
+          <li><kbd data-k="paste_from_history">Ctrl + K, Ctrl + V</kbd> Paste from history</li>
+        </ul>
+        <ul aria-hidden="true">
+          <li><kbd data-k="goto_anything">Ctrl + P</kbd> Goto Anything</li>
+          <li><kbd data-k="find_under_expand">Ctrl + D</kbd> Next occurrence</li>
+          <li><kbd data-k="command_palette">Ctrl + Shift + P</kbd> Command palette</li>
+          <li><kbd data-k="split_into_lines">Ctrl + Shift + L</kbd> Split into lines</li>
+          <li><kbd data-k="swap_line_up">Ctrl + Shift + Up</kbd> Move line up</li>
+          <li><kbd data-k="goto_definition">F12</kbd> Goto Definition</li>
+          <li><kbd data-k="find_in_files">Ctrl + Shift + F</kbd> Find in Files</li>
+          <li><kbd data-k="join_lines">Ctrl + Shift + J</kbd> Join lines</li>
+          <li><kbd data-k="expand_smart">Ctrl + Shift + A</kbd> Expand selection</li>
+          <li><kbd data-k="paste_from_history">Ctrl + K, Ctrl + V</kbd> Paste from history</li>
+        </ul>
+      </div>
+    </section>
 
-		<div class="row">
-			<div class="col-xs-12 col-sm-10 col-sm-offset-1 col-md-8 col-md-offset-2">
-				<h3>What is inside?</h3>
-				<span class="line"></span>
-				<h2>6 Modules, 39 Chapters, 70 Features and Shortcuts Covered</h2>
-				<p>We believe in the concept of learning by doing. Sublime Tutor takes you methodically from the most
-				basic commands to very advanced ones. All of this happens inside the editor itself.</p>
-			</div>
-		</div>
+    <section class="how" aria-labelledby="how-title">
+      <h2 id="how-title" class="section-title"><span>How it works</span> Three steps, then your fingers do the learning.</h2>
+      <ol class="steps">
+        <li class="reveal">
+          <span class="num">01</span>
+          <h3>Install the package</h3>
+          <p>Get it from Package Control in a few seconds. It is free and open source.</p>
+        </li>
+        <li class="reveal">
+          <span class="num">02</span>
+          <h3>Open the tutor</h3>
+          <p>Press <kbd data-k="sublime_tutor">Ctrl + Alt + K</kbd>, or choose <span class="menu">Help › Sublime Tutor</span>. The lessons open in their own window.</p>
+        </li>
+        <li class="reveal">
+          <span class="num">03</span>
+          <h3>Learn by doing</h3>
+          <p>Each lesson explains a shortcut and gives you text to try it on. Later lessons bring old shortcuts back, so they stick.</p>
+        </li>
+      </ol>
+    </section>
 
-	</section>
+    <section class="try" id="try" aria-labelledby="try-title">
+      <div class="try-copy">
+        <h2 id="try-title" class="section-title"><span>Try it here</span> A taste of the real thing.</h2>
+        <p>
+          This little editor understands five Sublime Text shortcuts. Click a line,
+          then press the keys, or use the buttons. In Sublime Tutor you practice on
+          real files, in the real editor, with dozens more.
+        </p>
+        <ul class="try-keys">
+          <li><button type="button" data-action="next"><kbd data-k="find_under_expand">Ctrl + D</kbd> <span>Select the next <code>color</code></span></button></li>
+          <li><button type="button" data-action="up"><kbd data-k="swap_line_up">Ctrl + Shift + Up</kbd> <span>Move the line up</span></button></li>
+          <li><button type="button" data-action="down"><kbd data-k="swap_line_down">Ctrl + Shift + Down</kbd> <span>Move the line down</span></button></li>
+          <li><button type="button" data-action="duplicate"><kbd data-k="duplicate_line">Ctrl + Shift + D</kbd> <span>Duplicate the line</span></button></li>
+          <li><button type="button" data-action="comment"><kbd data-k="toggle_comment">Ctrl + /</kbd> <span>Toggle a comment</span></button></li>
+        </ul>
+        <button type="button" class="reset" data-action="reset">Start over</button>
+      </div>
+      <div class="sandbox">
+        <div class="window-bar" aria-hidden="true">
+          <span class="lights"><i></i><i></i><i></i></span>
+          <span class="tab is-active">theme.js</span>
+        </div>
+        <div class="editor" id="editor" tabindex="0" role="group" aria-roledescription="practice editor"
+             aria-label="Practice editor. Use the arrow keys to move between lines, then press a shortcut."
+             aria-describedby="editor-status">
+          <ol></ol>
+        </div>
+        <p class="editor-status" id="editor-status" aria-live="polite">Click a line or press Tab to focus the editor.</p>
+      </div>
+    </section>
 
-	<section class="container padded-bottom center-mobile relative list">
+    <section class="lessons" id="lessons" aria-labelledby="lessons-title">
+      <h2 id="lessons-title" class="section-title"><span>The course</span> Eight modules, from your first shortcut to your own key bindings.</h2>
+      <ol class="modules">
+        <li class="module reveal">
+          <header><span class="num">1</span><h3>Goto Anything</h3></header>
+          <ul>
+            <li>Open any file <kbd data-k="goto_anything">Ctrl + P</kbd></li>
+            <li>Goto Symbol <kbd data-k="goto_symbol">Ctrl + R</kbd></li>
+            <li>Goto Line <kbd data-k="goto_line">Ctrl + G</kbd></li>
+          </ul>
+        </li>
+        <li class="module reveal">
+          <header><span class="num">2</span><h3>Editing text</h3><small>17 lessons</small></header>
+          <ul>
+            <li>Insert a line after <kbd data-k="add_line_after">Ctrl + Enter</kbd></li>
+            <li>Delete a word <kbd data-k="delete_word_back">Ctrl + Backspace</kbd></li>
+            <li>Soft undo <kbd data-k="soft_undo">Ctrl + U</kbd></li>
+            <li>Upper case <kbd data-k="upper_case">Ctrl + K, Ctrl + U</kbd></li>
+            <li>Join lines <kbd data-k="join_lines">Ctrl + Shift + J</kbd></li>
+            <li>Sort lines <kbd data-k="sort_lines">F9</kbd></li>
+            <li>Paste from history <kbd data-k="paste_from_history">Ctrl + K, Ctrl + V</kbd></li>
+          </ul>
+          <p class="more">and deleting lines, moving, duplicating, indenting and commenting them, closing tags, wrapping, transposing and auto complete</p>
+        </li>
+        <li class="module reveal">
+          <header><span class="num">3</span><h3>Selection</h3><small>8 lessons</small></header>
+          <ul>
+            <li>Add a cursor <kbd data-m="add_cursor">Ctrl + Click</kbd></li>
+            <li>Column selection <kbd data-k="column_select_down">Ctrl + Alt + Down</kbd></li>
+            <li>Split into lines <kbd data-k="split_into_lines">Ctrl + Shift + L</kbd></li>
+            <li>Next occurrence <kbd data-k="find_under_expand">Ctrl + D</kbd></li>
+            <li>Expand selection <kbd data-k="expand_smart">Ctrl + Shift + A</kbd></li>
+          </ul>
+          <p class="more">and selecting lines, brackets, indentation and scopes</p>
+        </li>
+        <li class="module reveal">
+          <header><span class="num">4</span><h3>Navigation</h3><small>8 lessons</small></header>
+          <ul>
+            <li>Goto Symbol in Project <kbd data-k="goto_symbol_in_project">Ctrl + Shift + R</kbd></li>
+            <li>Goto Definition <kbd data-k="goto_definition">F12</kbd></li>
+            <li>Goto Reference <kbd data-k="goto_reference">Shift + F12</kbd></li>
+            <li>Jump back <kbd data-k="jump_back">Alt + -</kbd></li>
+            <li>Fold code <kbd data-k="fold">Ctrl + Shift + [</kbd></li>
+          </ul>
+          <p class="more">and line starts and ends, matching brackets and Goto Anything's <code>@</code>, <code>:</code> and <code>#</code></p>
+        </li>
+        <li class="module reveal">
+          <header><span class="num">5</span><h3>Find &amp; replace</h3><small>5 lessons</small></header>
+          <ul>
+            <li>Find <kbd data-k="find">Ctrl + F</kbd></li>
+            <li>Replace <kbd data-k="replace_panel">Ctrl + H</kbd></li>
+            <li>Quick find all <kbd data-k="quick_find_all">Alt + F3</kbd></li>
+            <li>Find in Files <kbd data-k="find_in_files">Ctrl + Shift + F</kbd></li>
+          </ul>
+          <p class="more">and incremental find, and using the selection as the search term</p>
+        </li>
+        <li class="module reveal is-new">
+          <header><span class="num">6</span><h3>Tabs, splits &amp; layouts</h3><small>New</small></header>
+          <ul>
+            <li>Next tab <kbd data-k="next_tab">Ctrl + Page Down</kbd></li>
+            <li>Reopen a closed tab <kbd data-k="reopen_closed_tab">Ctrl + Shift + T</kbd></li>
+            <li>Tab multi-select <kbd data-k="add_tab_right">Ctrl + J, Ctrl + Shift + Right</kbd></li>
+            <li>Two columns <kbd data-k="layout_two_columns">Alt + Shift + 2</kbd></li>
+          </ul>
+        </li>
+        <li class="module reveal is-new">
+          <header><span class="num">7</span><h3>Tracking your changes</h3><small>New</small></header>
+          <ul>
+            <li>Next change <kbd data-k="next_modification">Ctrl + .</kbd></li>
+            <li>Inline diff <kbd data-k="toggle_inline_diff">Ctrl + K, Ctrl + /</kbd></li>
+            <li>Revert one change <kbd data-k="revert_hunk">Ctrl + K, Ctrl + Z</kbd></li>
+          </ul>
+        </li>
+        <li class="module reveal">
+          <header><span class="num">8</span><h3>Other commands</h3></header>
+          <ul>
+            <li>Command palette <kbd data-k="command_palette">Ctrl + Shift + P</kbd></li>
+            <li>Python console <kbd data-k="console">Ctrl + `</kbd></li>
+            <li>Spell check <kbd data-k="toggle_spell_check">F6</kbd></li>
+          </ul>
+          <p class="more">and settings, your own key bindings, and Package Control</p>
+        </li>
+      </ol>
+    </section>
 
-		<div class="row">
-			<div class="block col-xs-12 col-sm-5">
-				<i class="icon icon-basic-eye"></i>
-				<h3>Learning By Doing</h3>
-				<p>Number of interesting exercises keep you entertained throughout the course. The shortcuts taught can be instantly tried out. Spaced repetition ensures that you remember them.</p>
-			</div>
-			<div class="block col-xs-12 col-sm-5 col-sm-offset-2">
-				<i class="icon icon-basic-webpage-img-txt"></i>
-				<h3>No Context Switching</h3>
-				<p>Unlike a web based course, you don't need to switch tabs which breaks your focus. Feel like home in Sublime Text's interface and learn new commands.</p>
-			</div>
-		</div>
+    <section class="new" aria-labelledby="new-title">
+      <h2 id="new-title" class="section-title"><span>What's new in 2.0</span> Rewritten for Sublime Text 4.</h2>
+      <div class="new-grid">
+        <article class="reveal">
+          <h3>One tutorial, three platforms</h3>
+          <p>Sublime Tutor opens an edition written for your computer, with the right keys for macOS, Windows or Linux.</p>
+        </article>
+        <article class="reveal">
+          <h3>Every shortcut checked</h3>
+          <p>Each of the 100+ shortcuts is tested against the key bindings that ship with Sublime Text 4, so nothing you learn is out of date. Join Lines, for one, moved to <kbd data-k="join_lines">Ctrl + Shift + J</kbd>.</p>
+        </article>
+        <article class="reveal">
+          <h3>New lessons</h3>
+          <p>Tab multi-select, split views and layouts, diff markers and reverting a change, Goto Reference, the smart Expand Selection, paste from history and auto complete.</p>
+        </article>
+      </div>
+    </section>
 
-		<span class="separator"></span>
+    <section class="proof" aria-labelledby="proof-title">
+      <h2 id="proof-title" class="section-title"><span>Since 2016</span> Trusted by thousands of Sublime Text users.</h2>
+      <ul class="stats">
+        <li class="reveal">
+          <b><span data-installs data-base="27148" data-since="2026-12-11" data-rate="0.16">27,148</span></b>
+          <span>installs from Package Control, and counting</span>
+        </li>
+        <li class="reveal">
+          <b><span data-stars>339</span></b>
+          <span>stars on <a href="https://github.com/jaipandya/SublimeTutor">GitHub</a>, with <span data-forks>36</span> forks</span>
+        </li>
+        <li class="reveal">
+          <b>#4</b>
+          <span>Product of the Day on <a href="https://www.producthunt.com/posts/sublime-tutor">Product Hunt</a>, with 244 upvotes</span>
+        </li>
+      </ul>
+      <blockquote class="reveal">
+        <p>4 hours of Sublime Tutor will get you 1000 saved hours of your actual development time.</p>
+        <footer>
+          <cite><a href="https://twitter.com/vishu17/status/729967917291470848">Vishu Singh</a></cite>
+        </footer>
+      </blockquote>
+      <p class="source">Install count from <a href="https://packagecontrol.io/packages/Sublime%20Tutor">Package Control</a> (December 2026), increased at its recent daily install rate. GitHub numbers are fetched live.</p>
+    </section>
 
-	</section>
+    <section class="install" id="install" aria-labelledby="install-title">
+      <h2 id="install-title" class="section-title"><span>Install</span> Ready in under a minute.</h2>
+      <div class="install-grid">
+        <article class="card recommended reveal">
+          <p class="tag">Recommended</p>
+          <h3>With Package Control</h3>
+          <ol>
+            <li>Open the command palette with <kbd data-k="command_palette">Ctrl + Shift + P</kbd>.</li>
+            <li>No Package Control yet? Choose <span class="menu">Install Package Control</span> first.</li>
+            <li>Choose <span class="menu">Package Control: Install Package</span>.</li>
+            <li>Search for <strong>Sublime Tutor</strong> and press <kbd data-v="enter">Enter</kbd>.</li>
+          </ol>
+          <p>Then press <kbd data-k="sublime_tutor">Ctrl + Alt + K</kbd> to start.</p>
+        </article>
+        <article class="card reveal">
+          <p class="tag">Manual</p>
+          <h3>With git</h3>
+          <p>Open your <code>Packages</code> folder with <span class="menu">Preferences: Browse Packages</span> in the command palette. It is usually at</p>
+          <p><code class="path" data-v="packages">%APPDATA%\Sublime Text\Packages</code></p>
+          <p>Clone the repository there, then restart Sublime Text:</p>
+          <pre><code>git clone https://github.com/jaipandya/SublimeTutor.git "Sublime Tutor"</code></pre>
+        </article>
+      </div>
+      <p class="requirements">Requires <a href="https://www.sublimetext.com/download">Sublime Text 4</a>. Still on Sublime Text 3? Package Control gives you version 1, written for it.</p>
+    </section>
 
-	<section class="full padded-top center dark" style="background-image: url(images/dark-image.jpg);">
-		<div class="container">
+    <section class="faq" aria-labelledby="faq-title">
+      <h2 id="faq-title" class="section-title"><span>Questions</span> The short answers.</h2>
+      <div class="faq-list">
+        <details>
+          <summary>Is it free?</summary>
+          <p>Yes. Sublime Tutor is free and open source under the MIT license. You can read every lesson <a href="https://github.com/jaipandya/SublimeTutor/tree/main/tutorial">on GitHub</a>.</p>
+        </details>
+        <details>
+          <summary>How long does it take?</summary>
+          <p>Most people go through it in a few hours, but there is no rush. The lessons are plain files, so you can stop anywhere and pick up later.</p>
+        </details>
+        <details>
+          <summary>Will it change my settings or key bindings?</summary>
+          <p>No. The tutorial opens in its own window as a separate project, with its own settings for the lessons. Your settings and key bindings stay as they are.</p>
+        </details>
+        <details>
+          <summary>I'm already a Sublime Text user. Is it for me?</summary>
+          <p>Probably. Plenty of long-time users have never tried split selections, quick skip, Goto Reference or reverting a single change. Skim <span class="menu">contents.md</span> in the tutorial and jump to what's new to you.</p>
+        </details>
+        <details>
+          <summary>Is it made by Sublime HQ?</summary>
+          <p>No. Sublime Tutor is an independent project and is not affiliated with Sublime HQ, the makers of Sublime Text.</p>
+        </details>
+      </div>
+    </section>
+  </main>
 
-			<div class="row">
-				<div class="col-xs-12 col-sm-10 col-sm-offset-1 col-md-8 col-md-offset-2">
-					<h3>Screenshots</h3>
-					<span class="line"></span>
-					<h2>Changing the world one screen at a time</h2>
-					<p>Post installation, the tutor can be accessed through the menu item or via a handy shortcut. The whole package is full of interesting exercises involving Sublime shortcuts.</p>
-				</div>
-			</div>
-
-			<div class="row">
-				<div class="col-xs-12 padded">
-					<ul class="shots-list">
-						<li class="col-xs-4"><a class ="lightbox" href="images/screenshots/sublimetutor1.jpg" title="Goto symbol, Goto line number chapter"><img class="lazy" data-original="images/screenshots/sublimetutor1.jpg" alt="thumbnail" width="350"></a></li>
-						<li class="col-xs-4"><a class ="lightbox" href="images/screenshots/sublimetutor2.jpg" title="Menu access"><img class="lazy" data-original="images/screenshots/sublimetutor2.jpg" alt="thumbnail" width="350"></a></li>
-						<li class="col-xs-4"><a class ="lightbox" href="images/screenshots/sublimetutor3.jpg" title="Multiple cursors and multiple selection"><img class="lazy" data-original="images/screenshots/sublimetutor3.jpg" alt="thumbnail" width="350"></a></li>
-					</ul>
-				</div>
-			</div>
-		</div>
-	</section>
-
-	<section class="full padded center">
-		<div class="container">
-
-			<div class="row">
-				<div class="col-xs-12 padded-bottom">
-					<ul class="shots-list">
-						<li class="col-xs-4"><a class ="lightbox" href="images/screenshots/sublimetutor4.jpg" title="Expand selection to scope"><img class="lazy" data-original="images/screenshots/sublimetutor4.jpg" alt="thumbnail" width="350"></a></li>
-						<li class="col-xs-4"><a class ="lightbox" href="images/screenshots/sublimetutor5.jpg" title="Jump back and forward in the history"><img class="lazy" data-original="images/screenshots/sublimetutor5.jpg" alt="thumbnail" width="350"></a></li>
-						<li class="col-xs-4"><a class ="lightbox" href="images/screenshots/sublimetutor6.jpg" title="Find in project"><img class="lazy" data-original="images/screenshots/sublimetutor6.jpg" alt="thumbnail" width="350"></a></li>
-					</ul>
-				</div>
-			</div>
-
-			<div class="row">
-				<div class="col-xs-12 col-sm-10 col-sm-offset-1 col-md-8 col-md-offset-2">
-					<span class="large-accent">“</span>
-					<h2><a href="https://twitter.com/vishu17/status/729967917291470848">4 hours of Sublime Tutor will get you 1000 saved hours of your actual development time.</a></h2>
-					<span class="line no-accent"></span>
-					<h3>Vishu Singh</h3>
-					<h4>Design Lead at PepperTap, Gurgaon</h4>
-					<a class="btn btn-2 btn-2b" href="https://packagecontrol.io/packages/Sublime%20Tutor" onClick="fbq('track', 'Try now')"> Try Sublime Tutor </a>
-				</div>
-			</div>
-		</div>
-	</section>
-
-	<section class="container padded center">
-		<div class="row">
-			<div class="col-xs-12 col-sm-10 col-sm-offset-1 col-md-8 col-md-offset-2">
-				<h3>Sublime Text Tips</h3>
-				<p>Get Sublime Text tips delivered in your mailbox</p>
-			</div>
-		</div>
-		<!-- Footer -->
-		<div class="row padded-bottom">
-			<div class="col-xs-12 col-sm-10 col-sm-offset-1 col-md-8 col-md-offset-2">
-				<form
-					id="subscribe-form"
-					action="//tick.us2.list-manage.com/subscribe/post-json?u=6049c54549b0cf59bb1cc917d&id=b6d92044ae" method="get">
-					<input type="email" name="EMAIL" onfocus="if(this.value == 'Enter E-mail Address') { this.value = ''; }" onblur="if(this.value == '') { this.value = 'Enter E-mail Address'; }" value="Enter E-mail Address" class="text">
-					<input type="submit" value="Subscribe" name="subscribe" class="submit" id="subscribe">
-
-					<div id="subscribe-result"></div>
-				</form>
-				<div class="padded-top padded-bottom">
-					<p><a href="https://twitter.com/share" class="twitter-share-button" data-url="https://sublimetutor.com" data-text="Sublime Tutor will guide you from the most basic commands to the advanced, all inside the text editor" data-size="large" data-related="jaipandya" data-via="jaipandya">Tweet</a>
-<script>!function(d,s,id){var js,fjs=d.getElementsByTagName(s)[0],p=/^http:/.test(d.location)?'http':'https';if(!d.getElementById(id)){js=d.createElement(s);js.id=id;js.src=p+'://platform.twitter.com/widgets.js';fjs.parentNode.insertBefore(js,fjs);}}(document, 'script', 'twitter-wjs');</script>
-					<iframe src="https://ghbtns.com/github-btn.html?user=jaipandya&repo=SublimeTutor&type=star&count=true&size=large" frameborder="0" scrolling="0" width="160px" height="30px" style="margin-left:20px"></iframe>
-					</p>
-				</div>
-<!-- 				<ul class="social-list padded">
-					<li><a href="https://twitter.com/sublimetutor">Twitter</a></li>
-					<li><a href="https://twitter.com/sublimetutor">Facebook</a></li>
-					<li><a href="https://github.com/jaipandya/SublimeTutor">Github</a></li>
-				</ul> -->
-				<p class="copyright">© 2016 <a href="http://twitter.com/jaipandya">Jai Pandya</a><br>Made with love from <a href="https://mutables.co/">Mutables</a>.<br> Disclaimer: SublimeTutor is in noway affiliated with Sublime Text.</p>
-			</div>
-		</div>
-	</section>
-
-	<!-- Begin Pageloader -->
-	<div id="pageloader">
-		<!-- Content -->
-		<div class="pageloader-content">
-			<h4>Loading...</h4>
-			<span class="progress"></span>
-		</div><!-- END Content -->
-	</div><!-- END Pageloader -->
-
-	<!-- Javascript -->
-	<script>
-  		(function(i,s,o,g,r,a,m){i['GoogleAnalyticsObject']=r;i[r]=i[r]||function(){
-  		(i[r].q=i[r].q||[]).push(arguments)},i[r].l=1*new Date();a=s.createElement(o),
-  		m=s.getElementsByTagName(o)[0];a.async=1;a.src=g;m.parentNode.insertBefore(a,m)
-  		})(window,document,'script','https://www.google-analytics.com/analytics.js','ga');
-		
-  		ga('create', 'UA-3405077-30', 'auto');
-  		ga('send', 'pageview');
-	</script>
-	<script src="js/loader.js"></script>
-	<script src="js/parallax-2.js"></script>
-	<script src="https://cdnjs.cloudflare.com/ajax/libs/ScrollMagic/2.0.5/ScrollMagic.min.js"></script>
-	<script src="js/plugins-1.js"></script>
-	<script src="js/main-2.js"></script>
+  <footer class="site-footer">
+    <div class="footer-cta">
+      <p class="big">Your fingers already know the way. <em>Show them a shorter one.</em></p>
+      <a class="button primary" href="#install">Install Sublime Tutor</a>
+    </div>
+    <div class="footer-meta">
+      <p>© 2016–<span data-year>2026</span> <a href="https://twitter.com/jaipandya">Jai Pandya</a>. Made with love from <a href="https://mutables.co/">Mutables</a>.</p>
+      <p><a href="https://github.com/jaipandya/SublimeTutor">GitHub</a> · <a href="https://github.com/jaipandya/SublimeTutor/issues">Report an issue</a> · <a href="https://packagecontrol.io/packages/Sublime%20Tutor">Package Control</a></p>
+      <p class="fine">Sublime Tutor is not affiliated with Sublime HQ.</p>
+      <p class="updated">Updated <time datetime="2026-12">December 2026</time> · Sublime Tutor 2.0 · checked against Sublime Text 4 build 4215</p>
+    </div>
+  </footer>
 </body>
 </html>
