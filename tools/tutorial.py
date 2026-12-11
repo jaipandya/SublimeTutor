@@ -27,6 +27,7 @@ import io
 import json
 import os
 import re
+import textwrap
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SOURCE_DIR = os.path.join(ROOT, "source", "tutorial")
@@ -242,7 +243,7 @@ def select_lines(lines, platform, filename):
 
 
 SETEXT = re.compile(r"^(=+|-+)\s*$")
-FENCE = re.compile(r"^\s*(```|~~~)")
+FENCE = re.compile(r"^\s*```")
 
 
 def fix_setext_underlines(lines):
@@ -263,6 +264,77 @@ def fix_setext_underlines(lines):
     return out
 
 
+WIDTH = 79  # the tutorial's ruler is at column 80
+LIST_ITEM = re.compile(r"^(\s*)([*-]|\d+\.)(\s+)")
+CODE_SPAN = re.compile(r"(`+)(.+?)\1")
+NBSP = "\u00a0"
+
+
+def _wrap(text, first_indent, rest_indent):
+    # Keep code spans such as `Cmd + Shift + P` on one line
+    protected = CODE_SPAN.sub(lambda m: m.group(0).replace(" ", NBSP), text)
+    lines = textwrap.wrap(protected, width=WIDTH, initial_indent=first_indent,
+                          subsequent_indent=rest_indent, break_long_words=False,
+                          break_on_hyphens=False)
+    return [line.replace(NBSP, " ") for line in lines]
+
+
+def _reflow_block(block):
+    """Re-wrap one block of consecutive non-blank lines."""
+    if any(SETEXT.match(line) for line in block):
+        return block
+    first = block[0]
+    if not LIST_ITEM.match(first) and len(first) - len(first.lstrip()) >= 4:
+        return block  # indented code
+    if not LIST_ITEM.match(first):
+        indent = first[:len(first) - len(first.lstrip())]
+        return _wrap(" ".join(l.strip() for l in block), indent, indent)
+    out = []
+    items = []
+    for line in block:
+        if LIST_ITEM.match(line) or not items:
+            items.append([line])
+        else:
+            items[-1].append(line)
+    for item in items:
+        match = LIST_ITEM.match(item[0])
+        prefix = match.group(0)
+        hanging = " " * len(prefix)
+        body = " ".join([item[0][len(prefix):].strip()] + [l.strip() for l in item[1:]])
+        out.extend(_wrap(body, prefix, hanging))
+    return out
+
+
+def reflow_markdown(lines):
+    """Wrap Markdown paragraphs and list items at the ruler.
+
+    Fenced code blocks, indented code blocks and headings are left alone.
+    """
+    out = []
+    block = []
+    in_fence = False
+
+    def flush():
+        if block:
+            out.extend(_reflow_block(block))
+            del block[:]
+
+    for line in lines:
+        if FENCE.match(line):
+            flush()
+            in_fence = not in_fence
+            out.append(line)
+        elif in_fence:
+            out.append(line)
+        elif not line.strip():
+            flush()
+            out.append(line)
+        else:
+            block.append(line)
+    flush()
+    return out
+
+
 def render_text(text, platform, table, filename="<template>"):
     lines = select_lines(text.split("\n"), platform, filename)
 
@@ -279,7 +351,7 @@ def render_text(text, platform, table, filename="<template>"):
             raise TemplateError("%s: unrecognised template syntax in %r" % (filename, line))
         rendered.append(line)
     if filename.endswith(".md"):
-        rendered = fix_setext_underlines(rendered)
+        rendered = fix_setext_underlines(reflow_markdown(rendered))
     return "\n".join(rendered)
 
 
