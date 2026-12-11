@@ -100,12 +100,18 @@ Via [Package Control](https://packagecontrol.io/):
 Getting started
 ----------------
 
-Once Sublime Tutor is installed, start it in any of these ways:
+Once Sublime Tutor is installed, start it in either of these ways:
 
-* Press <kbd>Ctrl</kbd>+<kbd>Option</kbd>+<kbd>K</kbd> on macOS, or
-  <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>K</kbd> on Windows and Linux.
+* Open the command palette (<kbd>Cmd</kbd>+<kbd>Shift</kbd>+<kbd>P</kbd> on
+  macOS, <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>P</kbd> on Windows and Linux),
+  type `tutor` and choose `Sublime Tutor: Start`.
 * Choose `Help > Sublime Tutor` in the menu.
-* Choose `Sublime Tutor: Start` in the command palette.
+
+Sublime Tutor doesn't add a keyboard shortcut of its own. To start it with
+<kbd>Ctrl</kbd>+<kbd>Option</kbd>+<kbd>K</kbd> on macOS, or
+<kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>K</kbd> on Windows and Linux, choose
+`Preferences: Sublime Tutor Key Bindings` in the command palette, copy the
+example binding into your key bindings file and save it.
 
 The tutorial opens in a new window. Follow the instructions in its first page.
 

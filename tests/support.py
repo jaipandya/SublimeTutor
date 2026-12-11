@@ -35,8 +35,12 @@ def read(path):
 
 
 def package_keymap(platform):
-    name = default_package.PLATFORM_FILE_NAMES[platform]
-    return sublime_json.load(repo_path("Default (%s).sublime-keymap" % name))
+    """The package's example key bindings, the same on every platform.
+
+    Package Control doesn't accept packages that add global key bindings, so
+    Sublime Tutor only ships an example that users copy into their own file.
+    """
+    return sublime_json.load(repo_path("Example.sublime-keymap"))
 
 
 def generated_files(platform, table=None):

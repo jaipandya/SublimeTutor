@@ -61,9 +61,15 @@ press the first combination, then press the second one.
 Getting started
 ---------------
 
-You can use the `Ctrl + Option + K` keyboard shortcut anytime to open Sublime
-Tutor. You can also use the `Help > Sublime Tutor` menu item, or pick
-`Sublime Tutor: Start` in the command palette.
+You can open Sublime Tutor anytime from the command palette: press
+`Cmd + Shift + P`, type `tutor` and pick `Sublime Tutor: Start`. The
+`Help > Sublime Tutor` menu item opens it too.
+
+Sublime Tutor doesn't add a keyboard shortcut of its own, so that it never
+takes keys you use for something else. If you would like one, pick
+`Preferences: Sublime Tutor Key Bindings` in the command palette. It shows an
+example binding for `Ctrl + Option + K` next to your own key bindings: copy it
+into your file, inside the square brackets, and save.
 
 Tip: start Sublime Text from the terminal
 

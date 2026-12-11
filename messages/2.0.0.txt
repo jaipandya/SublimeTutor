@@ -21,8 +21,8 @@ Sublime Tutor has been brought up to date with Sublime Text 4.
   throughout.
 
 If you have been through the tutorial before, this update replaces the lesson
-files, so the exercises start fresh. Start the tutorial with Ctrl + Alt + K
-(Ctrl + Option + K on macOS), or from the Help menu.
+files, so the exercises start fresh. Start the tutorial from the command
+palette (Sublime Tutor: Start), or from the Help menu.
 
 If you come across an issue, please report it at
 https://github.com/jaipandya/SublimeTutor/issues

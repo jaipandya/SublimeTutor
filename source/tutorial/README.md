@@ -72,9 +72,15 @@ a sequence: press the first combination, then press the second one.
 Getting started
 ----------------
 
-You can use the {{key:sublime_tutor}} keyboard shortcut anytime to open
-Sublime Tutor. You can also use the {{menu:help_sublime_tutor}} menu item, or
-pick {{palette:sublime_tutor}} in the command palette.
+You can open Sublime Tutor anytime from the command palette: press
+{{key:command_palette}}, type `tutor` and pick {{palette:sublime_tutor}}. The
+{{menu:help_sublime_tutor}} menu item opens it too.
+
+Sublime Tutor doesn't add a keyboard shortcut of its own, so that it never
+takes keys you use for something else. If you would like one, pick
+{{palette:sublime_tutor_key_bindings}} in the command palette. It shows an
+example binding for {{key:sublime_tutor}} next to your own key bindings: copy
+it into your file, inside the square brackets, and save.
 
 {% if osx %}
 Tip: start Sublime Text from the terminal

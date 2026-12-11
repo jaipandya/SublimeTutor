@@ -648,6 +648,7 @@
         "expand_to_indentation": {"caption": "Selection: Expand to Indentation"},
         "settings": {"caption": "Preferences: Settings"},
         "key_bindings": {"caption": "Preferences: Key Bindings"},
+        "sublime_tutor_key_bindings": {"source": "package", "caption": "Preferences: Sublime Tutor Key Bindings"},
         "install_package_control": {"caption": "Install Package Control"}
     },
 

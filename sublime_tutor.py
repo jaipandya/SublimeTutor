@@ -2,8 +2,8 @@
 """Sublime Tutor: an interactive tutorial for Sublime Text.
 
 Defines the sublime_tutor command, used by the Help menu, the command palette
-and the Ctrl + Alt + K key binding. It opens the tutorial for the current
-platform as a project in a new window.
+and the example key binding in Example.sublime-keymap. It opens the tutorial
+for the current platform as a project in a new window.
 """
 import os
 import subprocess

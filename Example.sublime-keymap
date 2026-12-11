@@ -1,0 +1,7 @@
+// Sublime Tutor doesn't add any key bindings of its own. Sublime Text never
+// loads this file: it is an example. To open Sublime Tutor with a shortcut,
+// copy the binding below into your own key bindings file, inside its square
+// brackets, and save it.
+[
+    { "keys": ["ctrl+alt+k"], "command": "sublime_tutor" }
+]
