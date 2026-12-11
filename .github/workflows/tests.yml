@@ -1,0 +1,46 @@
+name: Tests
+
+on:
+  push:
+  pull_request:
+  schedule:
+    # Weekly, to notice when a new Sublime Text build changes a key binding
+    - cron: "0 6 * * 1"
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.x"
+
+      - name: Install the spelling tools
+        run: python -m pip install -r requirements-dev.txt
+
+      - name: Download the latest Sublime Text build
+        # The tests read the Default package, which holds the key bindings of
+        # all three platforms, from the Linux build.
+        run: |
+          build=$(curl -fsSL https://www.sublimetext.com/updates/4/stable_update_check \
+            | python -c "import json, sys; print(json.load(sys.stdin)['latest_version'])")
+          echo "Sublime Text build $build"
+          curl -fsSL -o "$RUNNER_TEMP/st.tar.xz" \
+            "https://download.sublimetext.com/sublime_text_build_${build}_x64.tar.xz"
+          tar -xJf "$RUNNER_TEMP/st.tar.xz" -C "$RUNNER_TEMP"
+          echo "SUBLIME_DEFAULT_PACKAGE=$RUNNER_TEMP/sublime_text/Packages/Default.sublime-package" >> "$GITHUB_ENV"
+
+      - name: Check that the generated lessons are up to date
+        run: python tools/build.py --check
+
+      - name: Run the tests
+        run: python -m unittest discover -s tests -v

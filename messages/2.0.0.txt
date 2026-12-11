@@ -1,0 +1,28 @@
+Sublime Tutor 2.0.0
+===================
+
+Sublime Tutor has been brought up to date with Sublime Text 4.
+
+- One package for every platform. The tutorial now comes in three editions,
+  for macOS, Windows and Linux, and Sublime Tutor opens the one for your
+  computer.
+
+- Every shortcut has been checked against the key bindings that ship with
+  Sublime Text 4. Shortcuts that changed since Sublime Text 3 are fixed, for
+  example Join Lines, which is now Cmd + Shift + J (Ctrl + Shift + J on
+  Windows and Linux).
+
+- New lessons on features added since the tutorial was first written:
+  paste from history, auto complete, the smart Expand Selection, Goto
+  Reference, Goto Anything operators, tab multi-select, split views and
+  layouts, and the built-in diff markers for tracking your changes.
+
+- Typos, unclear instructions and outdated examples have been fixed
+  throughout.
+
+If you have been through the tutorial before, this update replaces the lesson
+files, so the exercises start fresh. Start the tutorial with Ctrl + Alt + K
+(Ctrl + Option + K on macOS), or from the Help menu.
+
+If you come across an issue, please report it at
+https://github.com/jaipandya/SublimeTutor/issues

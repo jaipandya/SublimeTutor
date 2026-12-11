@@ -1,32 +1,51 @@
 # coding: utf-8
-"""The main entry point for the sublime tutor plugin, defines the commands
-that will be used by menu, command palette etc."""
+"""Sublime Tutor: an interactive tutorial for Sublime Text.
+
+Defines the sublime_tutor command, used by the Help menu, the command palette
+and the Ctrl + Alt + K key binding. It opens the tutorial for the current
+platform as a project in a new window.
+"""
 import os
-import sys
-import logging
+import subprocess
 
 import sublime
 import sublime_plugin
 
+PACKAGE_DIR = os.path.dirname(os.path.realpath(__file__))
+
+# Tutorial folder for each value of sublime.platform()
+TUTORIAL_DIRS = {"osx": "macos", "windows": "windows", "linux": "linux"}
+
+
+def tutorial_dir(platform):
+    """Folder with the lessons for the given platform."""
+    return os.path.join(PACKAGE_DIR, "tutorial", TUTORIAL_DIRS.get(platform, "linux"))
+
+
+def command_line(executable, platform):
+    """The program that opens files and projects in Sublime Text.
+
+    On macOS sublime.executable_path() is the app's internal binary, so use
+    the subl helper that ships inside the app bundle instead.
+    """
+    if platform == "osx" and ".app/" in executable:
+        app = executable[:executable.rfind(".app/") + 5]
+        return app + "Contents/SharedSupport/bin/subl"
+    return executable
+
 
 class SublimeTutorCommand(sublime_plugin.WindowCommand):
-    """Defines the sublime tutor command that is fired from menu"""
+    """Open Sublime Tutor in a new window."""
+
     def run(self):
-        """ This method is automatically called when sublime_tutor
-        command is executed"""
-        import subprocess
-
-        executable_path = sublime.executable_path()
-
-        if sublime.platform() == 'osx':
-            app_path = executable_path[:executable_path.rfind(".app/")+5]
-            executable_path = app_path+"Contents/SharedSupport/bin/subl"
-
-        plugin_dir = os.path.dirname(os.path.realpath(__file__))
-        tutorial_dir = os.path.join(plugin_dir, 'tutorial')
-        chapter_1 = os.path.join(plugin_dir, 'tutorial', 'README.md')
-
-        subprocess.Popen([
-            executable_path, tutorial_dir, chapter_1, '--project',
-            tutorial_dir + '/sublimetutor.sublime-project'
-            ], cwd=plugin_dir)
+        platform = sublime.platform()
+        folder = tutorial_dir(platform)
+        project = os.path.join(folder, "sublimetutor.sublime-project")
+        readme = os.path.join(folder, "README.md")
+        if not os.path.isfile(project):
+            sublime.error_message(
+                "Sublime Tutor could not find its lessons in:\n\n%s\n\n"
+                "Please reinstall the Sublime Tutor package." % folder)
+            return
+        program = command_line(sublime.executable_path(), platform)
+        subprocess.Popen([program, "--project", project, readme], cwd=folder)
