@@ -1,0 +1,513 @@
+"""The coach: what's on screen, and how it reacts. Pure Python.
+
+The plugin tells the coach what happened (an action such as "next", or "the
+practice text changed and these commands ran") and the coach updates its
+state. The plugin then draws coach.model() and carries out coach.effects
+(load this text into the practice file, run "next" in a moment, save).
+Nothing here calls Sublime Text, so a test can play a whole chapter.
+
+A chapter goes: warm-up (reviews from earlier chapters, if any are due) →
+steps (one per shortcut, three exercises each, with the keys shown, then
+smaller, then hidden) → quiz → challenge → summary.
+"""
+import random
+
+from . import course, drills, edits, leitner, questions
+
+REPS = 3                # exercises per step
+NEXT_REP_MS = 900       # pause on the green tick before the next exercise
+REVIEW_SIZE = 10
+PRACTICE_SIZE = 10
+
+
+class Coach:
+
+    def __init__(self, progress, shortcuts, day, seed=None, observing=True):
+        self.progress = progress
+        self.shortcuts = shortcuts
+        self.day = day
+        self.rng = random.Random(seed)
+        self.observing = observing  # whether key presses can be told apart from menus
+        self.effects = []
+        self.feedback = None        # {"kind": "good"|"wrong"|"hand"|"progress", "text": …}
+        self.home()
+
+    # ----- helpers ---------------------------------------------------------
+
+    def _emit(self, **effect):
+        self.effects.append(effect)
+
+    def take_effects(self):
+        effects, self.effects = self.effects, []
+        return effects
+
+    def _seed(self):
+        return self.rng.randrange(1 << 30)
+
+    @property
+    def chapters_done(self):
+        return self.progress["chapters_done"]
+
+    def _pool(self):
+        """Skills wrong answers may come from: every skill met so far."""
+        pool = []
+        for ch in course.CHAPTERS:
+            pool.extend(s.id for s in ch.skills)
+        return pool
+
+    def _load(self, buffer, marks=(), note="", editable=True):
+        self.commands = []
+        self.feedback = None
+        self._emit(do="load", buffer=buffer, marks=list(marks), note=note, editable=editable)
+
+    def _keyboard_stat(self, keyed):
+        if keyed is True:
+            self.progress["stats"]["keyboard"] += 1
+        elif keyed is False:
+            self.progress["stats"]["other"] += 1
+
+    def _save(self):
+        self._emit(do="save")
+
+    # ----- screens ---------------------------------------------------------
+
+    def home(self):
+        self.screen = "home"
+        self.chapter = None
+        self.runner = None
+        self.drill = None
+        self.commands = []
+        self._load(edits.Buffer([""]), editable=False)
+        self._emit(do="phase", value="home")
+
+    def open_chapter(self, chapter_id):
+        self.chapter = course.chapter(chapter_id)
+        self.screen = "intro"
+        self._load(edits.Buffer([""]), editable=False)
+        self._emit(do="phase", value="next")
+
+    def _begin(self):
+        """After the intro: a warm-up if anything is due, else the first step."""
+        current = {s.id for s in self.chapter.skills}
+        due = leitner.warmup(self.progress, self.chapters_done, self.day, current)
+        if due:
+            self._start_runner("warmup", due)
+        else:
+            self._start_step(0)
+
+    def _resume_point(self):
+        resume = self.progress.get("resume")
+        if not resume:
+            return None
+        try:
+            course.chapter(resume.get("chapter"))
+        except KeyError:
+            return None
+        return resume
+
+    def resume(self):
+        point = self._resume_point()
+        if not point:
+            return self.open_chapter(course.CHAPTERS[0].id)
+        self.chapter = course.chapter(point["chapter"])
+        phase = point.get("phase")
+        if phase == "quiz":
+            self._start_quiz()
+        elif phase == "challenge":
+            self._start_challenge()
+        else:
+            step = point.get("step", 0)
+            if not 0 <= step < len(self.chapter.skills):
+                step = 0
+            self._start_step(step)
+
+    def _set_resume(self, phase, step=0):
+        self.progress["resume"] = {"chapter": self.chapter.id, "phase": phase, "step": step}
+        self._save()
+
+    # ----- steps -----------------------------------------------------------
+
+    def _start_step(self, index):
+        self.screen = "step"
+        self.step_index = index
+        self.rep = 0
+        self.hinted = False
+        self.step_done = False
+        self.skill = self.chapter.skills[index]
+        self._set_resume("steps", index)
+        self._new_rep()
+
+    def _new_rep(self):
+        self.drill = drills.generate(self.skill.id, self._seed(), level=self.rep)
+        self.rep_done = False
+        self.hinted = False
+        self._load(self.drill.start, self.drill.marks, self.drill.note)
+        self._emit(do="phase", value="doing")
+
+    def keys_visible(self):
+        """Step exercises: keys shown, then smaller, then from memory."""
+        if self.screen != "step":
+            return self.screen not in ("quiz", "warmup", "review", "practice")
+        return self.rep < 2 or self.hinted or self.step_done
+
+    def _step_passed(self, keyed):
+        self.rep_done = True
+        self._keyboard_stat(keyed)
+        item = questions.item_id(self.skill.id, "do")
+        if self.rep == REPS - 1:
+            # The last exercise is from memory: it counts as a first review
+            leitner.introduce(self.progress, item, self.chapters_done, self.day)
+            if not self.hinted:
+                leitner.record(self.progress, item, True, self.chapters_done, self.day)
+            self.step_done = True
+            self._emit(do="mark", rows=self._rows_after(), note=self.skill.done, good=True)
+            self._emit(do="phase", value="next")
+            self._save()
+        else:
+            self._emit(do="mark", rows=self._rows_after(), note=self.skill.done, good=True)
+            self._emit(do="later", ms=NEXT_REP_MS, action="next_rep")
+
+    def _rows_after(self):
+        expected = self.drill.expected
+        return [min(expected.row, len(expected.lines) - 1)]
+
+    # ----- quiz runner (warm-up, chapter quiz, review, practice) -----------
+
+    def _start_runner(self, kind, items):
+        self.screen = kind
+        self.runner = {"kind": kind, "items": list(items), "index": 0, "right": 0,
+                       "results": []}
+        self._ask()
+
+    def _start_quiz(self):
+        self._set_resume("quiz")
+        self._start_runner("quiz", questions.chapter_items(self.chapter, self.rng))
+
+    def _ask(self):
+        r = self.runner
+        item = r["items"][r["index"]]
+        self.question = questions.make(item, self.shortcuts, self._pool(), self._seed())
+        self.answered = None
+        self.hinted = False
+        q = self.question
+        if q.format == "do":
+            self.drill = q.drill
+            self._load(q.drill.start, q.drill.marks, q.drill.note)
+            self._emit(do="phase", value="doing")
+        elif q.format == "predict":
+            self.drill = None
+            self._load(q.before, [q.before.row], "your cursor is on this line", editable=False)
+            self._emit(do="phase", value="answer")
+        else:
+            self.drill = None
+            self._load(edits.Buffer([""]), editable=False)
+            self._emit(do="phase", value="answer")
+
+    def _answered(self, correct, keyed=None, chosen=None):
+        q = self.question
+        r = self.runner
+        self.answered = {"correct": correct, "chosen": chosen, "keyed": keyed}
+        r["results"].append((q.item, correct))
+        if correct:
+            r["right"] += 1
+        leitner.record(self.progress, q.item, correct, self.chapters_done, self.day)
+        self._emit(do="phase", value="next")
+        self._save()
+
+    def answer(self, index):
+        q = self.question
+        if self.screen not in ("warmup", "quiz", "review", "practice") or self.answered:
+            return
+        if q.format == "do" or not 0 <= index < len(q.choices):
+            return
+        self._answered(index == q.correct, chosen=index)
+
+    def _runner_next(self):
+        r = self.runner
+        r["index"] += 1
+        if r["index"] < len(r["items"]):
+            return self._ask()
+        kind = r["kind"]
+        if kind == "warmup":
+            return self._start_step(0)
+        if kind == "quiz":
+            return self._start_challenge()
+        if kind == "practice":
+            # Practice never runs out: another round
+            return self._start_runner("practice", self._practice_items())
+        self.screen = "review_done"
+        self._load(edits.Buffer([""]), editable=False)
+        self._emit(do="phase", value="next")
+
+    # ----- review and practice ---------------------------------------------
+
+    def review(self):
+        due = leitner.due(self.progress, self.chapters_done, self.day)[:REVIEW_SIZE]
+        if not due:
+            self.screen = "nothing_due"
+            self._load(edits.Buffer([""]), editable=False)
+            self._emit(do="phase", value="next")
+            return
+        self.chapter = None
+        self._start_runner("review", due)
+
+    def learnt_skills(self):
+        known = set()
+        for item in self.progress.get("leitner", {}):
+            known.add(questions.split_item(item)[0])
+        return [s.id for ch in course.CHAPTERS for s in ch.skills if s.id in known]
+
+    def _practice_items(self):
+        skills = self.learnt_skills()
+        weights = []
+        for s in skills:
+            weakness = 1.0 - leitner.strength(self.progress, s, questions.FORMATS)
+            weights.append(0.2 + weakness)
+        items, last = [], None
+        for _ in range(PRACTICE_SIZE):
+            for _ in range(10):
+                s = self.rng.choices(skills, weights)[0]
+                if s != last:
+                    break
+            last = s
+            items.append(questions.item_id(s, self.rng.choice(questions.FORMATS)))
+        return items
+
+    def practice(self):
+        if not self.learnt_skills():
+            self.screen = "nothing_learnt"
+            self._load(edits.Buffer([""]), editable=False)
+            self._emit(do="phase", value="next")
+            return
+        self.chapter = None
+        self._start_runner("practice", self._practice_items())
+
+    # ----- challenge -------------------------------------------------------
+
+    def _start_challenge(self):
+        self.screen = "challenge"
+        self._set_resume("challenge")
+        self.challenge = make_challenge(random.Random(self._seed()))
+        self.challenge_done = False
+        self.used = 0
+        self._load(self.challenge["start"], self.challenge["marks"], "")
+        self._emit(do="phase", value="doing")
+
+    # ----- summary ---------------------------------------------------------
+
+    def _finish_chapter(self):
+        r = self.runner or {"right": 0, "results": []}
+        record = self.progress["chapters"].setdefault(self.chapter.id, {})
+        first_time = not record.get("done")
+        record.update({"done": True, "right": r["right"], "asked": len(r["results"]),
+                       "day": self.day})
+        if first_time:
+            self.progress["chapters_done"] += 1
+        # Every item of the chapter is now on the schedule
+        for s in self.chapter.skills:
+            for fmt in questions.FORMATS:
+                leitner.introduce(self.progress, questions.item_id(s.id, fmt),
+                                  self.chapters_done, self.day)
+        self.progress["resume"] = None
+        self.screen = "summary"
+        self._load(edits.Buffer([""]), editable=False)
+        self._emit(do="phase", value="next")
+        self._save()
+
+    # ----- input -------------------------------------------------------------
+
+    def action(self, name, arg=None):
+        """A click in the coach, a command palette entry or a key in the practice file."""
+        handler = getattr(self, "_act_" + name, None)
+        if handler:
+            handler(arg)
+
+    def _act_home(self, _):
+        self.home()
+
+    def _act_chapter(self, chapter_id):
+        self.open_chapter(chapter_id)
+
+    def _act_continue(self, _):
+        self.resume()
+
+    def _act_review(self, _):
+        self.review()
+
+    def _act_practice(self, _):
+        self.practice()
+
+    def _act_answer(self, index):
+        self.answer(int(index))
+
+    def _act_next_rep(self, _):
+        if self.screen == "step" and self.rep_done and not self.step_done:
+            self.rep += 1
+            self._new_rep()
+
+    def _act_next(self, _):
+        s = self.screen
+        if s == "intro":
+            self._begin()
+        elif s == "step":
+            if self.step_done:
+                if self.step_index + 1 < len(self.chapter.skills):
+                    self._start_step(self.step_index + 1)
+                else:
+                    self._start_quiz()
+            elif self.rep_done:
+                self._act_next_rep(None)
+        elif s in ("warmup", "quiz", "review", "practice"):
+            if self.answered:
+                self._runner_next()
+        elif s == "challenge":
+            if self.challenge_done:
+                self._finish_chapter()
+        elif s in ("summary", "review_done", "nothing_due", "nothing_learnt"):
+            self.home()
+        elif s == "home":
+            self.resume()
+
+    def _act_hint(self, _):
+        self.hinted = True
+        if self.screen in ("warmup", "quiz", "review", "practice") and self.question \
+                and self.question.format == "do":
+            # Seeing the keys means it wasn't from memory
+            self.feedback = {"kind": "hint", "text": ""}
+
+    def _act_reset(self, _):
+        if self.screen in ("step", "warmup", "quiz", "review", "practice") and self.drill:
+            self._load(self.drill.start, self.drill.marks, self.drill.note)
+        elif self.screen == "challenge":
+            self._load(self.challenge["start"], self.challenge["marks"], "")
+            self.used = 0
+
+    def _act_skip(self, _):
+        s = self.screen
+        if s == "step":
+            self.step_done = True
+            self.rep_done = True
+            self._act_next(None)
+        elif s in ("warmup", "quiz", "review", "practice"):
+            if not self.answered:
+                self._answered(False)
+            self._runner_next()
+        elif s == "challenge":
+            self._finish_chapter()
+
+    def changed(self, buffer, commands):
+        """The practice text changed. commands: what ran since the text was loaded.
+
+        Each command is {"command": name, "args": {…}, "keyed": True/False/None},
+        where keyed says whether the observer saw the shortcut's keys.
+        """
+        self.commands = commands
+        if self.screen == "step" and self.drill and not self.rep_done:
+            self._check_drill(buffer, commands, self._step_passed)
+        elif self.screen in ("warmup", "quiz", "review", "practice") and self.drill \
+                and not self.answered:
+            self._check_drill(buffer, commands, self._do_passed)
+        elif self.screen == "challenge" and not self.challenge_done:
+            self._check_challenge(buffer, commands)
+
+    def _used(self, skill_id, commands):
+        """The last matching command, or None."""
+        found = None
+        for c in commands:
+            if self.shortcuts.matches(skill_id, c["command"], c.get("args")):
+                found = c
+        return found
+
+    def _check_drill(self, buffer, commands, passed):
+        drill = self.drill
+        if drill.solved_by(buffer):
+            used = self._used(drill.skill, commands)
+            if used:
+                keyed = used.get("keyed") if self.observing else None
+                self.feedback = {"kind": "good", "keyed": keyed}
+                passed(keyed)
+            else:
+                self.feedback = {"kind": "hand"}
+            return
+        for k in range(1, drill.times):
+            if buffer.same_text(edits.apply(drill.skill, drill.start, k)):
+                self.feedback = {"kind": "progress", "left": drill.times - k}
+                return
+        skills = [s.id for s in (self.chapter.skills if self.chapter else [])] \
+            or list(edits.OPERATIONS)
+        other = drills.wrong_turn(drill, buffer, skills)
+        if other:
+            self.feedback = {"kind": "wrong", "skill": other}
+        elif not buffer.same_text(drill.start):
+            self.feedback = {"kind": "off"}
+        else:
+            self.feedback = None
+
+    def _do_passed(self, keyed):
+        self._keyboard_stat(keyed)
+        self._answered(not self.hinted, keyed=keyed)
+        self._emit(do="mark", rows=self._rows_after(), note=course.skill(self.drill.skill)[0].done,
+                   good=True)
+
+    def _check_challenge(self, buffer, commands):
+        ch = self.challenge
+        taught = {s.id for s in self.chapter.skills}
+        self.used = sum(1 for c in commands
+                        if any(self.shortcuts.matches(s, c["command"], c.get("args"))
+                               for s in taught))
+        if buffer.same_text(ch["target"]):
+            self.challenge_done = True
+            self.feedback = {"kind": "good"}
+            self._emit(do="mark", rows=[], note="", good=True)
+            self._emit(do="phase", value="next")
+        elif not buffer.same_text(ch["start"]):
+            self.feedback = {"kind": "progress"}
+
+    # ----- what to draw ------------------------------------------------------
+
+    def model(self):
+        return {"screen": self.screen, "coach": self}
+
+
+# ----- the chapter 1 challenge ------------------------------------------------
+
+def make_challenge(rng):
+    """Messy text to tidy with the chapter's shortcuts, and how to tidy it.
+
+    The target has a list, an empty line, an ordered list and a sentence. The
+    mess repeats a list line, drops the empty line, swaps two ordered lines
+    and breaks the sentence. The fixes are checked to rebuild the target.
+    """
+    for _ in range(100):
+        group_a = drills._pick(rng, drills.LISTS, 3, 4)
+        group_b = drills._pick(rng, drills.ORDERED, 4, 5)
+        head, tail = rng.choice(drills.SENTENCES)
+        sentence = head + " " + tail
+        if len(set(group_a + group_b + [sentence])) < len(group_a) + len(group_b) + 1:
+            continue
+        target = group_a + [""] + group_b + [sentence]
+        repeat = rng.randrange(len(group_a))
+        swap = rng.randrange(len(group_b) - 1)
+        mess_a = group_a[:repeat + 1] + [group_a[repeat]] + group_a[repeat + 1:]
+        mess_b = list(group_b)
+        mess_b[swap], mess_b[swap + 1] = mess_b[swap + 1], mess_b[swap]
+        start = mess_a + mess_b + [head, tail]
+        buffer = edits.Buffer(start, 0, 0)
+        # Check: fix it the way the learner would
+        fix = edits.Buffer(start, repeat + 1, 0)
+        fix = edits.delete_line(fix)
+        fix.row = len(group_a) - 1
+        fix = edits.add_line_after(fix)
+        fix.row = len(group_a) + 1 + swap + 1
+        fix = edits.swap_line_up(fix)
+        fix.row = len(group_a) + 1 + len(group_b)
+        fix = edits.join_lines(fix)
+        if not fix.same_text(edits.Buffer(target)):
+            continue
+        marks = [repeat + 1, len(mess_a) + swap, len(mess_a) + swap + 1,
+                 len(start) - 2, len(start) - 1]
+        return {"start": buffer, "target": edits.Buffer(target), "marks": marks, "par": 4,
+                "tasks": ["Delete the repeated line", "Add the missing empty line",
+                          "Swap the two lines that are out of order",
+                          "Join the broken sentence"]}
+    raise RuntimeError("could not make a challenge")
