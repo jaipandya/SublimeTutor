@@ -27,6 +27,7 @@ import io
 import json
 import os
 import re
+import sys
 import textwrap
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -34,63 +35,16 @@ SOURCE_DIR = os.path.join(ROOT, "source", "tutorial")
 SHORTCUTS_PATH = os.path.join(ROOT, "source", "shortcuts.json")
 OUTPUT_DIR = os.path.join(ROOT, "tutorial")
 
-# Platform names as returned by sublime.platform()
-PLATFORMS = ("osx", "windows", "linux")
+# The shortcut helpers are shared with the coach, in tutor/keys.py
+sys.path.insert(0, ROOT)
+from tutor.keys import (  # noqa: E402
+    KEY_ALIASES, KEY_NAMES, MODIFIER_NAMES, MODIFIER_ORDER, MOUSE_BUTTONS, PLATFORMS,
+    format_key, format_keys, format_mouse, normalize_key, normalize_keys, resolve,
+)
 
 TOKEN = re.compile(r"\{\{\s*(key|mouse|menu|palette|var):([a-z0-9_]+)\s*\}\}")
 DIRECTIVE = re.compile(r"^\s*\{%\s*(if|elif|else|endif)\b([^%]*)%\}\s*$")
 ANY_TEMPLATE_SYNTAX = re.compile(r"\{\{|\}\}|\{%|%\}")
-
-MODIFIER_ORDER = {
-    "osx": ["ctrl", "super", "alt", "shift"],
-    "windows": ["ctrl", "alt", "shift", "super"],
-    "linux": ["ctrl", "alt", "shift", "super"],
-}
-MODIFIER_NAMES = {
-    "osx": {"ctrl": "Ctrl", "super": "Cmd", "alt": "Option", "shift": "Shift"},
-    "windows": {"ctrl": "Ctrl", "super": "Win", "alt": "Alt", "shift": "Shift"},
-    "linux": {"ctrl": "Ctrl", "super": "Super", "alt": "Alt", "shift": "Shift"},
-}
-KEY_NAMES = {
-    "enter": {"osx": "Return", "windows": "Enter", "linux": "Enter"},
-    "backspace": {"osx": "Delete", "windows": "Backspace", "linux": "Backspace"},
-    # A Mac's forward delete is Fn + Delete on keyboards without that key
-    "delete": {"osx": "Delete", "windows": "Delete", "linux": "Delete"},
-    "escape": "Esc",
-    "space": "Space",
-    "tab": "Tab",
-    "up": "Up",
-    "down": "Down",
-    "left": "Left",
-    "right": "Right",
-    "home": "Home",
-    "end": "End",
-    "pageup": "Page Up",
-    "pagedown": "Page Down",
-    "forward_slash": "/",
-    "minus": "-",
-    "backquote": "`",
-}
-# Different spellings Sublime Text accepts for the same key
-KEY_ALIASES = {
-    "/": "forward_slash",
-    "-": "minus",
-    "`": "backquote",
-    "=": "equals",
-    "+": "plus",
-    "option": "alt",
-    "command": "super",
-    "cmd": "super",
-    "control": "ctrl",
-}
-MOUSE_BUTTONS = {
-    ("button1", "click"): "Click",
-    ("button1", "drag"): "Drag",
-    ("button2", "click"): "Right-Click",
-    ("button2", "drag"): "Right-Button Drag",
-    ("button3", "click"): "Middle-Click",
-    ("button3", "drag"): "Middle-Button Drag",
-}
 
 
 class TemplateError(Exception):
@@ -100,71 +54,6 @@ class TemplateError(Exception):
 def load_shortcuts(path=SHORTCUTS_PATH):
     with io.open(path, encoding="utf-8") as handle:
         return json.load(handle)
-
-
-def resolve(entry, platform):
-    """Return the entry's spec for a platform, or None if not available."""
-    spec = {k: v for k, v in entry.items() if k not in PLATFORMS and k != "all"}
-    spec.update(entry.get("all", {}))
-    spec.update(entry.get(platform, {}))
-    if not any(field in spec for field in ("keys", "button", "path", "caption")):
-        return None
-    return spec
-
-
-def normalize_key(key):
-    """Canonical form of one key press, e.g. 'alt+super+g' -> 'alt+super+g'.
-
-    Modifiers are sorted, and aliases like '/' and 'forward_slash' agree, so
-    two spellings of the same key compare equal.
-    """
-    parts = key.lower().split("+")
-    # A key that is itself "+" shows up as an empty last part
-    if parts[-1] == "" and len(parts) > 1:
-        parts = parts[:-2] + ["+"]
-    *modifiers, main = parts
-    modifiers = sorted(KEY_ALIASES.get(m, m) for m in modifiers)
-    main = KEY_ALIASES.get(main, main)
-    return "+".join(modifiers + [main])
-
-
-def normalize_keys(keys):
-    return tuple(normalize_key(k) for k in keys)
-
-
-def format_key(key, platform):
-    parts = key.split("+")
-    *modifiers, main = parts
-    modifiers = [KEY_ALIASES.get(m, m) for m in modifiers]
-    unknown = set(modifiers) - set(MODIFIER_ORDER[platform])
-    if unknown:
-        raise TemplateError("unknown modifier %s in %r" % (sorted(unknown), key))
-    names = [MODIFIER_NAMES[platform][m] for m in MODIFIER_ORDER[platform] if m in modifiers]
-    main = KEY_ALIASES.get(main, main)
-    name = KEY_NAMES.get(main)
-    if isinstance(name, dict):
-        name = name[platform]
-    if name is None:
-        if re.match(r"^f\d{1,2}$", main):
-            name = main.upper()
-        elif len(main) == 1:
-            name = main.upper()
-        else:
-            raise TemplateError("no display name for key %r" % main)
-    if platform == "osx" and main == "delete":
-        names.insert(0, "Fn")
-    return " + ".join(names + [name])
-
-
-def format_keys(keys, platform):
-    return ", ".join(format_key(k, platform) for k in keys)
-
-
-def format_mouse(spec, platform):
-    modifiers = [KEY_ALIASES.get(m, m) for m in spec.get("modifiers", [])]
-    names = [MODIFIER_NAMES[platform][m] for m in MODIFIER_ORDER[platform] if m in modifiers]
-    action = MOUSE_BUTTONS[(spec["button"], spec["action"])]
-    return " + ".join(names + [action])
 
 
 def code_span(text):
