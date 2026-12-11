@@ -1,0 +1,15 @@
+# Keep development files out of the archives Package Control installs from
+/.github            export-ignore
+/source             export-ignore
+/tests              export-ignore
+/tools              export-ignore
+/.gitattributes     export-ignore
+/.gitignore         export-ignore
+/CONTRIBUTING.md    export-ignore
+/requirements-dev.txt export-ignore
+
+# The lessons are read in Sublime Text on every platform
+*.md   text eol=lf
+*.rb   text eol=lf
+*.js   text eol=lf
+*.json text eol=lf
