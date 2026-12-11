@@ -1,0 +1,679 @@
+{
+    "_comment": [
+        "Every shortcut, mouse action, menu item and command palette entry the",
+        "tutorial mentions. Templates refer to them by name, e.g. {{key:find}}.",
+        "Each entry is checked by tests/test_shortcuts.py against Sublime Text's",
+        "own Default package (or, for a few macOS keys, against the macOS text",
+        "system's key bindings). Fields at the top of an entry apply to every",
+        "platform; an 'osx', 'windows' or 'linux' object adds to or overrides",
+        "them. A shortcut with no 'keys' for a platform is not available there."
+    ],
+
+    "keys": {
+        "goto_anything": {
+            "command": "show_overlay", "args": {"overlay": "goto", "show_files": true},
+            "osx": {"keys": ["super+p"]},
+            "windows": {"keys": ["ctrl+p"]},
+            "linux": {"keys": ["ctrl+p"]}
+        },
+        "goto_anything_alt": {
+            "command": "show_overlay", "args": {"overlay": "goto", "show_files": true},
+            "osx": {"keys": ["super+t"]}
+        },
+        "goto_symbol": {
+            "command": "show_overlay", "args": {"overlay": "goto", "text": "@"},
+            "osx": {"keys": ["super+r"]},
+            "windows": {"keys": ["ctrl+r"]},
+            "linux": {"keys": ["ctrl+r"]}
+        },
+        "goto_line": {
+            "command": "show_overlay", "args": {"overlay": "goto", "text": ":"},
+            "keys": ["ctrl+g"]
+        },
+        "command_palette": {
+            "command": "show_overlay", "args": {"overlay": "command_palette"},
+            "osx": {"keys": ["super+shift+p"]},
+            "windows": {"keys": ["ctrl+shift+p"]},
+            "linux": {"keys": ["ctrl+shift+p"]}
+        },
+        "sublime_tutor": {
+            "source": "package", "command": "sublime_tutor",
+            "keys": ["ctrl+alt+k"]
+        },
+
+        "add_line_after": {
+            "command": "run_macro_file", "args": {"file": "res://Packages/Default/Add Line.sublime-macro"},
+            "osx": {"keys": ["super+enter"]},
+            "windows": {"keys": ["ctrl+enter"]},
+            "linux": {"keys": ["ctrl+enter"]}
+        },
+        "add_line_before": {
+            "command": "run_macro_file", "args": {"file": "res://Packages/Default/Add Line Before.sublime-macro"},
+            "osx": {"keys": ["super+shift+enter"]},
+            "windows": {"keys": ["ctrl+shift+enter"]},
+            "linux": {"keys": ["ctrl+shift+enter"]}
+        },
+        "delete_word_back": {
+            "command": "delete_word", "args": {"forward": false},
+            "osx": {"source": "macos", "selector": "deleteWordBackward:", "keys": ["alt+backspace"]},
+            "windows": {"keys": ["ctrl+backspace"]},
+            "linux": {"keys": ["ctrl+backspace"]}
+        },
+        "delete_word_forward": {
+            "command": "delete_word", "args": {"forward": true},
+            "osx": {"source": "macos", "selector": "deleteWordForward:", "keys": ["alt+delete"]},
+            "windows": {"keys": ["ctrl+delete"]},
+            "linux": {"keys": ["ctrl+delete"]}
+        },
+        "delete_to_bol": {
+            "command": "run_macro_file", "args": {"file": "res://Packages/Default/Delete to Hard BOL.sublime-macro"},
+            "osx": {"keys": ["super+backspace"]},
+            "windows": {"keys": ["ctrl+shift+backspace"]},
+            "linux": {"keys": ["ctrl+shift+backspace"]}
+        },
+        "delete_to_eol": {
+            "command": "run_macro_file", "args": {"file": "res://Packages/Default/Delete to Hard EOL.sublime-macro"},
+            "osx": {"keys": ["ctrl+k"]},
+            "windows": {"keys": ["ctrl+shift+delete"]},
+            "linux": {"keys": ["ctrl+shift+delete"]}
+        },
+        "delete_to_eol_chord": {
+            "command": "run_macro_file", "args": {"file": "res://Packages/Default/Delete to Hard EOL.sublime-macro"},
+            "osx": {"keys": ["super+k", "super+k"]},
+            "windows": {"keys": ["ctrl+k", "ctrl+k"]},
+            "linux": {"keys": ["ctrl+k", "ctrl+k"]}
+        },
+        "delete_line": {
+            "command": "run_macro_file", "args": {"file": "res://Packages/Default/Delete Line.sublime-macro"},
+            "keys": ["ctrl+shift+k"]
+        },
+        "cut": {
+            "command": "cut",
+            "osx": {"keys": ["super+x"]},
+            "windows": {"keys": ["ctrl+x"]},
+            "linux": {"keys": ["ctrl+x"]}
+        },
+        "paste": {
+            "command": "paste",
+            "osx": {"keys": ["super+v"]},
+            "windows": {"keys": ["ctrl+v"]},
+            "linux": {"keys": ["ctrl+v"]}
+        },
+        "new_file": {
+            "command": "new_file",
+            "osx": {"keys": ["super+n"]},
+            "windows": {"keys": ["ctrl+n"]},
+            "linux": {"keys": ["ctrl+n"]}
+        },
+        "select_all": {
+            "command": "select_all",
+            "osx": {"keys": ["super+a"]},
+            "windows": {"keys": ["ctrl+a"]},
+            "linux": {"keys": ["ctrl+a"]}
+        },
+        "undo": {
+            "command": "undo",
+            "osx": {"keys": ["super+z"]},
+            "windows": {"keys": ["ctrl+z"]},
+            "linux": {"keys": ["ctrl+z"]}
+        },
+        "redo": {
+            "command": "redo",
+            "osx": {"keys": ["super+shift+z"]},
+            "windows": {"keys": ["ctrl+shift+z"]},
+            "linux": {"keys": ["ctrl+shift+z"]}
+        },
+        "soft_undo": {
+            "command": "soft_undo",
+            "osx": {"keys": ["super+u"]},
+            "windows": {"keys": ["ctrl+u"]},
+            "linux": {"keys": ["ctrl+u"]}
+        },
+        "soft_redo": {
+            "command": "soft_redo",
+            "osx": {"keys": ["super+shift+u"]},
+            "windows": {"keys": ["ctrl+shift+u"]},
+            "linux": {"keys": ["ctrl+shift+u"]}
+        },
+        "upper_case": {
+            "command": "upper_case",
+            "osx": {"keys": ["super+k", "super+u"]},
+            "windows": {"keys": ["ctrl+k", "ctrl+u"]},
+            "linux": {"keys": ["ctrl+k", "ctrl+u"]}
+        },
+        "lower_case": {
+            "command": "lower_case",
+            "osx": {"keys": ["super+k", "super+l"]},
+            "windows": {"keys": ["ctrl+k", "ctrl+l"]},
+            "linux": {"keys": ["ctrl+k", "ctrl+l"]}
+        },
+        "join_lines": {
+            "command": "join_lines",
+            "osx": {"keys": ["super+shift+j"]},
+            "windows": {"keys": ["ctrl+shift+j"]},
+            "linux": {"keys": ["ctrl+shift+j"]}
+        },
+        "swap_line_up": {
+            "command": "swap_line_up",
+            "osx": {"keys": ["ctrl+super+up"]},
+            "windows": {"keys": ["ctrl+shift+up"]},
+            "linux": {"keys": ["ctrl+shift+up"]}
+        },
+        "swap_line_down": {
+            "command": "swap_line_down",
+            "osx": {"keys": ["ctrl+super+down"]},
+            "windows": {"keys": ["ctrl+shift+down"]},
+            "linux": {"keys": ["ctrl+shift+down"]}
+        },
+        "sort_lines": {
+            "command": "sort_lines", "args": {"case_sensitive": false},
+            "osx": {"keys": ["f5"]},
+            "windows": {"keys": ["f9"]},
+            "linux": {"keys": ["f9"]}
+        },
+        "sort_lines_case_sensitive": {
+            "command": "sort_lines", "args": {"case_sensitive": true},
+            "osx": {"keys": ["ctrl+f5"]},
+            "windows": {"keys": ["ctrl+f9"]},
+            "linux": {"keys": ["ctrl+f9"]}
+        },
+        "duplicate_line": {
+            "command": "duplicate_line",
+            "osx": {"keys": ["super+shift+d"]},
+            "windows": {"keys": ["ctrl+shift+d"]},
+            "linux": {"keys": ["ctrl+shift+d"]}
+        },
+        "indent": {
+            "command": "indent",
+            "osx": {"keys": ["super+]"]},
+            "windows": {"keys": ["ctrl+]"]},
+            "linux": {"keys": ["ctrl+]"]}
+        },
+        "unindent": {
+            "command": "unindent",
+            "osx": {"keys": ["super+["]},
+            "windows": {"keys": ["ctrl+["]},
+            "linux": {"keys": ["ctrl+["]}
+        },
+        "toggle_comment": {
+            "command": "toggle_comment", "args": {"block": false},
+            "osx": {"keys": ["super+forward_slash"]},
+            "windows": {"keys": ["ctrl+/"]},
+            "linux": {"keys": ["ctrl+/"]}
+        },
+        "close_tag": {
+            "command": "close_tag",
+            "osx": {"keys": ["super+alt+."]},
+            "windows": {"keys": ["alt+."]},
+            "linux": {"keys": ["alt+."]}
+        },
+        "wrap_lines": {
+            "command": "wrap_lines",
+            "osx": {"keys": ["super+alt+q"]},
+            "windows": {"keys": ["alt+q"]},
+            "linux": {"keys": ["alt+q"]}
+        },
+        "transpose": {
+            "command": "transpose",
+            "keys": ["ctrl+t"]
+        },
+
+        "column_select_up": {
+            "command": "select_lines", "args": {"forward": false},
+            "osx": {"keys": ["ctrl+shift+up"]},
+            "windows": {"keys": ["ctrl+alt+up"]},
+            "linux": {"keys": ["alt+shift+up"]}
+        },
+        "column_select_down": {
+            "command": "select_lines", "args": {"forward": true},
+            "osx": {"keys": ["ctrl+shift+down"]},
+            "windows": {"keys": ["ctrl+alt+down"]},
+            "linux": {"keys": ["alt+shift+down"]}
+        },
+        "split_into_lines": {
+            "command": "split_selection_into_lines",
+            "osx": {"keys": ["super+shift+l"]},
+            "windows": {"keys": ["ctrl+shift+l"]},
+            "linux": {"keys": ["ctrl+shift+l"]}
+        },
+        "find_under_expand": {
+            "command": "find_under_expand",
+            "osx": {"keys": ["super+d"]},
+            "windows": {"keys": ["ctrl+d"]},
+            "linux": {"keys": ["ctrl+d"]}
+        },
+        "quick_skip": {
+            "command": "find_under_expand_skip",
+            "osx": {"keys": ["super+k", "super+d"]},
+            "windows": {"keys": ["ctrl+k", "ctrl+d"]},
+            "linux": {"keys": ["ctrl+k", "ctrl+d"]}
+        },
+        "expand_to_line": {
+            "command": "expand_selection", "args": {"to": "line"},
+            "osx": {"keys": ["super+l"]},
+            "windows": {"keys": ["ctrl+l"]},
+            "linux": {"keys": ["ctrl+l"]}
+        },
+        "expand_to_brackets": {
+            "command": "expand_selection", "args": {"to": "brackets"},
+            "keys": ["ctrl+shift+m"]
+        },
+        "expand_to_scope": {
+            "command": "expand_selection", "args": {"to": "scope"},
+            "osx": {"keys": ["super+shift+space"]},
+            "windows": {"keys": ["ctrl+shift+space"]},
+            "linux": {"keys": ["ctrl+shift+space"]}
+        },
+        "expand_smart": {
+            "command": "expand_selection", "args": {"to": "smart"},
+            "osx": {"keys": ["super+shift+a"]},
+            "windows": {"keys": ["ctrl+shift+a"]},
+            "linux": {"keys": ["ctrl+shift+a"]}
+        },
+
+        "goto_symbol_in_project": {
+            "command": "goto_symbol_in_project",
+            "osx": {"keys": ["super+shift+r"]},
+            "windows": {"keys": ["ctrl+shift+r"]},
+            "linux": {"keys": ["ctrl+shift+r"]}
+        },
+        "goto_definition": {
+            "command": "goto_definition",
+            "keys": ["f12"]
+        },
+        "goto_definition_alt": {
+            "command": "goto_definition",
+            "osx": {"keys": ["super+alt+down"]}
+        },
+        "line_start": {
+            "command": "move_to", "args": {"to": "bol", "extend": false},
+            "osx": {"source": "macos", "selector": "moveToBeginningOfParagraph:", "keys": ["ctrl+a"]},
+            "windows": {"keys": ["home"]},
+            "linux": {"keys": ["home"]}
+        },
+        "line_end": {
+            "command": "move_to", "args": {"to": "eol", "extend": false},
+            "osx": {"source": "macos", "selector": "moveToEndOfParagraph:", "keys": ["ctrl+e"]},
+            "windows": {"keys": ["end"]},
+            "linux": {"keys": ["end"]}
+        },
+        "line_start_alt": {
+            "source": "macos",
+            "osx": {"selector": "moveToLeftEndOfLine:", "keys": ["super+left"]}
+        },
+        "line_end_alt": {
+            "source": "macos",
+            "osx": {"selector": "moveToRightEndOfLine:", "keys": ["super+right"]}
+        },
+        "goto_matching_bracket": {
+            "command": "move_to", "args": {"to": "brackets"},
+            "keys": ["ctrl+m"]
+        },
+        "jump_back": {
+            "command": "jump_back",
+            "osx": {"keys": ["ctrl+minus"]},
+            "windows": {"keys": ["alt+-"]},
+            "linux": {"keys": ["alt+-"]}
+        },
+        "jump_forward": {
+            "command": "jump_forward",
+            "osx": {"keys": ["ctrl+shift+minus"]},
+            "windows": {"keys": ["alt+shift+-"]},
+            "linux": {"keys": ["alt+shift+-"]}
+        },
+        "fold": {
+            "command": "fold",
+            "osx": {"keys": ["super+alt+["]},
+            "windows": {"keys": ["ctrl+shift+["]},
+            "linux": {"keys": ["ctrl+shift+["]}
+        },
+        "unfold": {
+            "command": "unfold",
+            "osx": {"keys": ["super+alt+]"]},
+            "windows": {"keys": ["ctrl+shift+]"]},
+            "linux": {"keys": ["ctrl+shift+]"]}
+        },
+        "fold_all": {
+            "command": "fold_by_level", "args": {"level": 1},
+            "osx": {"keys": ["super+k", "super+1"]},
+            "windows": {"keys": ["ctrl+k", "ctrl+1"]},
+            "linux": {"keys": ["ctrl+k", "ctrl+1"]}
+        },
+        "unfold_all": {
+            "command": "unfold_all",
+            "osx": {"keys": ["super+k", "super+0"]},
+            "windows": {"keys": ["ctrl+k", "ctrl+0"]},
+            "linux": {"keys": ["ctrl+k", "ctrl+0"]}
+        },
+
+        "find": {
+            "command": "show_panel", "args": {"panel": "find", "reverse": false},
+            "osx": {"keys": ["super+f"]},
+            "windows": {"keys": ["ctrl+f"]},
+            "linux": {"keys": ["ctrl+f"]}
+        },
+        "find_next": {
+            "command": "find_next",
+            "osx": {"keys": ["super+g"]},
+            "windows": {"keys": ["f3"]},
+            "linux": {"keys": ["f3"]}
+        },
+        "find_prev": {
+            "command": "find_prev",
+            "osx": {"keys": ["super+shift+g"]},
+            "windows": {"keys": ["shift+f3"]},
+            "linux": {"keys": ["shift+f3"]}
+        },
+        "find_panel_next": {
+            "command": "find_next", "context_panel": "find",
+            "keys": ["enter"]
+        },
+        "find_panel_prev": {
+            "command": "find_prev", "context_panel": "find",
+            "keys": ["shift+enter"]
+        },
+        "find_all": {
+            "command": "find_all", "args": {"close_panel": true}, "context_panel": "find",
+            "keys": ["alt+enter"]
+        },
+        "use_selection_for_find": {
+            "command": "slurp_find_string",
+            "osx": {"keys": ["super+e"]},
+            "windows": {"keys": ["ctrl+e"]},
+            "linux": {"keys": ["ctrl+e"]}
+        },
+        "use_selection_for_replace": {
+            "command": "slurp_replace_string",
+            "osx": {"keys": ["super+shift+e"]},
+            "windows": {"keys": ["ctrl+shift+e"]},
+            "linux": {"keys": ["ctrl+shift+e"]}
+        },
+        "incremental_find": {
+            "command": "show_panel", "args": {"panel": "incremental_find", "reverse": false},
+            "osx": {"keys": ["super+i"]},
+            "windows": {"keys": ["ctrl+i"]},
+            "linux": {"keys": ["ctrl+i"]}
+        },
+        "incremental_find_reverse": {
+            "command": "show_panel", "args": {"panel": "incremental_find", "reverse": true},
+            "osx": {"keys": ["super+shift+i"]},
+            "windows": {"keys": ["ctrl+shift+i"]},
+            "linux": {"keys": ["ctrl+shift+i"]}
+        },
+        "incremental_find_accept": {
+            "command": "hide_panel", "context_panel": "incremental_find",
+            "keys": ["enter"]
+        },
+        "incremental_find_all": {
+            "command": "find_all", "args": {"close_panel": true}, "context_panel": "incremental_find",
+            "keys": ["alt+enter"]
+        },
+        "replace_panel": {
+            "command": "show_panel", "args": {"panel": "replace", "reverse": false},
+            "osx": {"keys": ["super+alt+f"]},
+            "windows": {"keys": ["ctrl+h"]},
+            "linux": {"keys": ["ctrl+h"]}
+        },
+        "replace_next": {
+            "command": "replace_next",
+            "osx": {"keys": ["super+alt+e"]},
+            "windows": {"keys": ["ctrl+shift+h"]},
+            "linux": {"keys": ["ctrl+shift+h"]}
+        },
+        "replace_all": {
+            "command": "replace_all", "args": {"close_panel": true}, "context_panel": "replace",
+            "keys": ["ctrl+alt+enter"]
+        },
+        "quick_find": {
+            "command": "find_under",
+            "osx": {"keys": ["super+alt+g"]},
+            "windows": {"keys": ["ctrl+f3"]},
+            "linux": {"keys": ["ctrl+f3"]}
+        },
+        "quick_find_prev": {
+            "command": "find_under_prev",
+            "osx": {"keys": ["super+alt+shift+g"]},
+            "windows": {"keys": ["ctrl+shift+f3"]},
+            "linux": {"keys": ["ctrl+shift+f3"]}
+        },
+        "quick_find_all": {
+            "command": "find_all_under",
+            "osx": {"keys": ["ctrl+super+g"]},
+            "windows": {"keys": ["alt+f3"]},
+            "linux": {"keys": ["alt+f3"]}
+        },
+        "find_in_files": {
+            "command": "show_panel", "args": {"panel": "find_in_files"},
+            "osx": {"keys": ["super+shift+f"]},
+            "windows": {"keys": ["ctrl+shift+f"]},
+            "linux": {"keys": ["ctrl+shift+f"]}
+        },
+        "next_result": {
+            "command": "next_result",
+            "keys": ["f4"]
+        },
+        "prev_result": {
+            "command": "prev_result",
+            "keys": ["shift+f4"]
+        },
+
+        "paste_from_history": {
+            "command": "paste_from_history",
+            "osx": {"keys": ["super+k", "super+v"]},
+            "windows": {"keys": ["ctrl+k", "ctrl+v"]},
+            "linux": {"keys": ["ctrl+k", "ctrl+v"]}
+        },
+        "auto_complete": {
+            "command": "auto_complete",
+            "keys": ["ctrl+space"]
+        },
+        "goto_word": {
+            "command": "show_overlay", "args": {"overlay": "goto", "text": "#"},
+            "windows": {"keys": ["ctrl+;"]},
+            "linux": {"keys": ["ctrl+;"]}
+        },
+        "goto_reference": {
+            "command": "goto_reference",
+            "keys": ["shift+f12"]
+        },
+        "goto_reference_alt": {
+            "command": "goto_reference",
+            "osx": {"keys": ["super+alt+shift+down"]}
+        },
+
+        "next_tab": {
+            "command": "next_view",
+            "osx": {"keys": ["super+alt+right"]},
+            "windows": {"keys": ["ctrl+pagedown"]},
+            "linux": {"keys": ["ctrl+pagedown"]}
+        },
+        "prev_tab": {
+            "command": "prev_view",
+            "osx": {"keys": ["super+alt+left"]},
+            "windows": {"keys": ["ctrl+pageup"]},
+            "linux": {"keys": ["ctrl+pageup"]}
+        },
+        "add_tab_right": {
+            "command": "select_to_right",
+            "osx": {"keys": ["super+j", "super+shift+right"]},
+            "windows": {"keys": ["ctrl+j", "ctrl+shift+right"]},
+            "linux": {"keys": ["ctrl+j", "ctrl+shift+right"]}
+        },
+        "unselect_other_tabs": {
+            "command": "unselect_others",
+            "osx": {"keys": ["super+j", "super+up"]},
+            "windows": {"keys": ["ctrl+j", "ctrl+up"]},
+            "linux": {"keys": ["ctrl+j", "ctrl+up"]}
+        },
+        "close_tab": {
+            "command": "close",
+            "osx": {"keys": ["super+w"]},
+            "windows": {"keys": ["ctrl+w"]},
+            "linux": {"keys": ["ctrl+w"]}
+        },
+        "reopen_closed_tab": {
+            "command": "reopen_last_file", "args": {"source": "window"},
+            "osx": {"keys": ["super+shift+t"]},
+            "windows": {"keys": ["ctrl+shift+t"]},
+            "linux": {"keys": ["ctrl+shift+t"]}
+        },
+        "layout_two_columns": {
+            "command": "set_layout", "args": {"cols": [0.0, 0.5, 1.0], "rows": [0.0, 1.0]},
+            "osx": {"keys": ["super+alt+2"]},
+            "windows": {"keys": ["alt+shift+2"]},
+            "linux": {"keys": ["alt+shift+2"]}
+        },
+        "layout_single": {
+            "command": "set_layout", "args": {"cols": [0.0, 1.0], "rows": [0.0, 1.0]},
+            "osx": {"keys": ["super+alt+1"]},
+            "windows": {"keys": ["alt+shift+1"]},
+            "linux": {"keys": ["alt+shift+1"]}
+        },
+        "focus_group_1": {
+            "command": "focus_group", "args": {"group": 0},
+            "keys": ["ctrl+1"]
+        },
+        "focus_group_2": {
+            "command": "focus_group", "args": {"group": 1},
+            "keys": ["ctrl+2"]
+        },
+        "move_to_group_2": {
+            "command": "move_to_group", "args": {"group": 1},
+            "keys": ["ctrl+shift+2"]
+        },
+        "move_to_group_1": {
+            "command": "move_to_group", "args": {"group": 0},
+            "keys": ["ctrl+shift+1"]
+        },
+        "toggle_side_bar": {
+            "command": "toggle_side_bar",
+            "osx": {"keys": ["super+k", "super+b"]},
+            "windows": {"keys": ["ctrl+k", "ctrl+b"]},
+            "linux": {"keys": ["ctrl+k", "ctrl+b"]}
+        },
+
+        "next_modification": {
+            "command": "next_modification",
+            "keys": ["ctrl+."]
+        },
+        "prev_modification": {
+            "command": "prev_modification",
+            "keys": ["ctrl+,"]
+        },
+        "toggle_inline_diff": {
+            "command": "toggle_inline_diff",
+            "osx": {"keys": ["super+k", "super+forward_slash"]},
+            "windows": {"keys": ["ctrl+k", "ctrl+/"]},
+            "linux": {"keys": ["ctrl+k", "ctrl+/"]}
+        },
+        "revert_hunk": {
+            "command": "revert_hunk",
+            "osx": {"keys": ["super+k", "super+z"]},
+            "windows": {"keys": ["ctrl+k", "ctrl+z"]},
+            "linux": {"keys": ["ctrl+k", "ctrl+z"]}
+        },
+        "save": {
+            "command": "save",
+            "osx": {"keys": ["super+s"]},
+            "windows": {"keys": ["ctrl+s"]},
+            "linux": {"keys": ["ctrl+s"]}
+        },
+
+        "settings": {
+            "command": "edit_settings", "args": {"base_file": "${packages}/Default/Preferences.sublime-settings"},
+            "osx": {"keys": ["super+,"]}
+        },
+        "toggle_spell_check": {
+            "command": "toggle_setting", "args": {"setting": "spell_check"},
+            "keys": ["f6"]
+        },
+        "console": {
+            "command": "show_panel", "args": {"panel": "console", "toggle": true},
+            "osx": {"keys": ["ctrl+backquote"]},
+            "windows": {"keys": ["ctrl+`"]},
+            "linux": {"keys": ["ctrl+`"]}
+        }
+    },
+
+    "mouse": {
+        "add_cursor": {
+            "button": "button1", "count": 1, "press_command": "drag_select", "press_args": {"additive": true},
+            "action": "click",
+            "osx": {"modifiers": ["super"]},
+            "windows": {"modifiers": ["ctrl"]},
+            "linux": {"modifiers": ["ctrl"]}
+        },
+        "add_selection": {
+            "button": "button1", "count": 1, "press_command": "drag_select", "press_args": {"additive": true},
+            "action": "drag",
+            "osx": {"modifiers": ["super"]},
+            "windows": {"modifiers": ["ctrl"]},
+            "linux": {"modifiers": ["ctrl"]}
+        },
+        "column_select": {
+            "press_command": "drag_select", "press_args": {"by": "columns"}, "action": "drag",
+            "osx": {"button": "button1", "modifiers": ["alt"]},
+            "windows": {"button": "button2", "modifiers": ["shift"]},
+            "linux": {"button": "button2", "modifiers": ["shift"]}
+        },
+        "column_select_alt": {
+            "press_command": "drag_select", "press_args": {"by": "columns"}, "action": "drag",
+            "osx": {"button": "button3", "modifiers": []},
+            "windows": {"button": "button1", "modifiers": ["alt", "shift"]},
+            "linux": {"button": "button1", "modifiers": ["alt", "shift"]}
+        }
+    },
+
+    "menus": {
+        "help_sublime_tutor": {"source": "package", "path": ["Help", "Sublime Tutor"]},
+        "expand_to_indentation": {"path": ["Selection", "Expand Selection to Indentation"]},
+        "permute_unique": {"path": ["Edit", "Permute Lines", "Unique"]},
+        "wrap_paragraph": {"path": ["Edit", "Wrap", "Wrap Paragraph"]},
+        "split_view": {"path": ["File", "Split View"]},
+        "layout_two_columns": {"path": ["View", "Layout", "Columns: 2"]},
+        "layout_single": {"path": ["View", "Layout", "Single"]},
+        "settings": {
+            "windows": {"path": ["Preferences", "Settings"]},
+            "linux": {"path": ["Preferences", "Settings"]}
+        },
+        "browse_packages": {
+            "windows": {"path": ["Preferences", "Browse Packages…"]},
+            "linux": {"path": ["Preferences", "Browse Packages…"]}
+        }
+    },
+
+    "palette": {
+        "sublime_tutor": {"source": "package", "caption": "Sublime Tutor: Start"},
+        "expand_to_indentation": {"caption": "Selection: Expand to Indentation"},
+        "settings": {"caption": "Preferences: Settings"},
+        "browse_packages": {"caption": "Preferences: Browse Packages"},
+        "install_package_control": {"caption": "Install Package Control"}
+    },
+
+    "vars": {
+        "osx": {
+            "os": "macOS",
+            "primary": "Cmd",
+            "alt": "Option",
+            "enter": "Return",
+            "backspace": "Delete",
+            "tutor_dir": "macos"
+        },
+        "windows": {
+            "os": "Windows",
+            "primary": "Ctrl",
+            "alt": "Alt",
+            "enter": "Enter",
+            "backspace": "Backspace",
+            "tutor_dir": "windows"
+        },
+        "linux": {
+            "os": "Linux",
+            "primary": "Ctrl",
+            "alt": "Alt",
+            "enter": "Enter",
+            "backspace": "Backspace",
+            "tutor_dir": "linux"
+        }
+    }
+}
