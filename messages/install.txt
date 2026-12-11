@@ -12,14 +12,15 @@
 
 
 I always believed that the best way to learn anything is by doing it. On the
-path of learning Sublime, I realized that this being an editor, there is a
-possibility of a tutor which could teach all the features inside Sublime itself
+path of learning Sublime Text, I realized that, this being an editor, there
+could be a tutor which teaches all of its features inside Sublime Text itself.
 
-You can start using Sublime Tutor by opening it from the help menu above or you
-can alternatively use the shortcut: `Ctrl + Option + K`
+Start Sublime Tutor from the Help menu (Help > Sublime Tutor), from the
+command palette (Sublime Tutor: Start), or with the keyboard shortcut
+Ctrl + Alt + K (Ctrl + Option + K on macOS).
 
-The tutor was tested on a Mac for Sublime Text 3. I'm in the process of testing
-/ porting it for other platforms meanwhile.
+The tutorial is written for Sublime Text 4 and comes in three editions, for
+macOS, Windows and Linux. Sublime Tutor opens the one for your computer.
 
 If you have questions, please feel free to reach me at hello@jai.im. I run
 a small software consultancy company Mutables (https://www.mutables.co). In
