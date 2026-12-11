@@ -44,7 +44,7 @@ The quick way:
 
 ```
 
-Tip: when some text is selected, you can also use `Tab` to indent and
-`Shift + Tab` to unindent. I leave the choice to you.
+Tip: when the selection spans several lines, you can also use `Tab` to indent
+and `Shift + Tab` to unindent. I leave the choice to you.
 
 Next unit: `chapter_2_12.md`

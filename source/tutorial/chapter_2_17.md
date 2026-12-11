@@ -7,7 +7,7 @@ your project and from snippets for the language you are using. Sublime Text 4
 shows what kind of item each completion is, such as a function, a variable or
 a snippet.
 
-* Accept the highlighted completion - `Tab`
+* Accept the highlighted completion - `Tab` or `{{var:enter}}`
 * Move through the list - `Up` and `Down`
 * Close the list - `Esc`
 * Show the list of completions - {{key:auto_complete}}

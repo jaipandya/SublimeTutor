@@ -18,9 +18,9 @@ Exercise
 --------
 
 1. Press `Ctrl + Shift + F` to open the Find in Files panel.
-2. In the Find field, type `class Foo`. The Where field says where to look; for
-   this exercise you can leave it as it is, or type `<project>` to search all
-   the files of the tutorial.
+2. In the Find field, type `class Foo`. The Where field says where to look.
+   Leave it empty to search all the folders of the tutorial, or type
+   `<open folders>` to say so explicitly.
 3. Press `Enter`. The results appear in a new tab called Find Results, or in a
    panel at the bottom, depending on the options you have chosen in the panel.
    Each result shows the file name and the matching lines, with the search term
