@@ -22,6 +22,7 @@ TABLE_RESOURCE = "Packages/%s/source/shortcuts.json" % PACKAGE
 MARKS = "sublime_tutor_marks"
 PRESS_WINDOW = 1.0   # seconds between a key press and its command
 KEYBOARD_CHECK_MS = 250
+EXERCISE_DEFAULTS = {"rulers": [], "wrap_width": 0}
 
 PLAIN = "Packages/Text/Plain text.tmLanguage"
 
@@ -138,7 +139,12 @@ class Session:
         view.set_read_only(False)
         view.run_command("sublime_tutor_replace", {
             "text": buffer.text() if buffer.lines != [""] else "",
-            "row": buffer.row, "col": buffer.col})
+            "sels": [list(map(list, s)) for s in buffer.sels]})
+        # Settings an exercise needs, such as a ruler, last only for that exercise
+        settings = dict(EXERCISE_DEFAULTS)
+        settings.update(effect.get("settings") or {})
+        for key, value in settings.items():
+            view.settings().set(key, value)
         if hasattr(view, "clear_undo_stack"):
             # Undo shouldn't bring back the previous exercise
             view.clear_undo_stack()
@@ -262,6 +268,11 @@ class Session:
             if now - at <= PRESS_WINDOW and self.coach.shortcuts.matches(skill_id, name, args):
                 keyed = True
         self.presses = [(s, t) for s, t in self.presses if now - t <= PRESS_WINDOW]
+        if not keyed and args and "event" in args:
+            # A menu item ran it. On macOS a shortcut that is also a menu's key
+            # equivalent goes to the menu before any key binding, so it may
+            # have been the keys or a click: say neither
+            keyed = None
         self.commands.append({"command": name, "args": args or {}, "keyed": keyed})
         self.schedule_check()
 

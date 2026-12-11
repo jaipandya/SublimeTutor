@@ -76,6 +76,7 @@ class Live:
         self.shot_names = set()
         self.presses = 0
         self.retries = 0
+        self.unseen = 0
 
     # ----- Sublime Text ------------------------------------------------------
 
@@ -178,9 +179,10 @@ class Live:
                 for seed in range(seeds):
                     d = drills.generate(skill_id, seed, seed % 3, track)
                     command, args = self.shortcuts.command(skill_id)
-                    cases.append({"text": d.start.text(), "row": d.start.row,
-                                  "col": d.start.col, "syntax": d.syntax, "command": command,
-                                  "args": args, "times": d.times})
+                    cases.append({"text": d.start.text(),
+                                  "sels": [list(map(list, s)) for s in d.start.sels],
+                                  "syntax": d.syntax, "settings": d.settings,
+                                  "command": command, "args": args, "times": d.times})
                     expected.append(d)
         path = os.path.join(self.tmp, "cases.json")
         out = os.path.join(self.tmp, "edits.json")
@@ -232,9 +234,12 @@ class Live:
                 s = self.wait_for(lambda s: s.get("rep_done") or s.get("step_done"),
                                   "%s to pass" % s["skill"])
                 fb = s["feedback"] or {}
-                if fb.get("keyed") is not True:
+                # None: macOS gave the keys to a menu item, so it can't be told
+                # apart from a click (see Session.command_ran)
+                if fb.get("keyed") is False:
                     raise Failure("%s passed but the key press wasn't seen: %s"
                                   % (s["skill"], fb))
+                self.unseen += fb.get("keyed") is None
                 self.exercises += 1
                 if rep == 0 and step == 0:
                     self.shot("step1-rep1-done")
@@ -350,7 +355,9 @@ def main():
         exercises, right = live.run()
         print("Live test passed: chapter %d, %d exercises and the quiz (%d right), the "
               "finale and the summary, with %d real key presses (%d lost Return presses "
-              "retried)." % (live.chapter.number, exercises, right, live.presses, live.retries))
+              "retried; %d exercises run through a menu's key equivalent)."
+              % (live.chapter.number, exercises, right, live.presses, live.retries,
+                 live.unseen))
         if args.shots:
             print("Screenshots: %s" % args.shots)
         return 0

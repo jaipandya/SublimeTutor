@@ -171,6 +171,25 @@ cost several tries to find.
 - A `setting.*` context listed first is checked natively: in any other file
   the plugin is never called, so the observer costs nothing elsewhere.
 
+- On macOS, a shortcut that is also a menu item's key equivalent (Close Tag,
+  Cmd+Option+.) goes to the menu before any key binding: the observer is
+  never asked, and the command arrives with an `event` argument. A click on
+  the menu looks the same, so "with the keyboard" is unknown there, not no.
+- Two-key chords (Cmd+K, Cmd+U) consult the observer on both presses.
+
+### Editor behaviour worth knowing
+
+- Wrap Lines (built into the C++ core; `paragraph.py` holds the old
+  version): the first line may reach the ruler, later lines stop one column
+  short, and the paragraph's final newline counts towards its last line.
+  Measured on 159 real wraps.
+- Delete Word treats `_` as part of a word and takes spaces before the
+  cursor along with the word before them.
+- Toggle Comment puts Python's `# ` at the indentation; other languages at
+  column 0; CSS wraps in `/*…*/`; plain text has no comments.
+- An exercise that another shortcut would also solve is never generated:
+  `drills.generate` rejects it.
+
 ### minihtml (the coach panel)
 
 - `font-family: system` for UI text; the default is the editor font.

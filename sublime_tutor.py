@@ -46,13 +46,13 @@ class SublimeTutorActionCommand(sublime_plugin.WindowCommand):
 class SublimeTutorReplaceCommand(sublime_plugin.TextCommand):
     """Put an exercise's text in the practice file, with the cursor placed."""
 
-    def run(self, edit, text, row=0, col=0):
+    def run(self, edit, text, sels=None, row=0, col=0):
         view = self.view
         view.replace(edit, sublime.Region(0, view.size()), text)
-        point = view.text_point(row, col)
         view.sel().clear()
-        view.sel().add(sublime.Region(point, point))
-        view.show(point)
+        for (ar, ac), (cr, cc) in sels or [[[row, col], [row, col]]]:
+            view.sel().add(sublime.Region(view.text_point(ar, ac), view.text_point(cr, cc)))
+        view.show(view.sel()[-1].b)
 
 
 class SublimeTutorNoopCommand(sublime_plugin.TextCommand):

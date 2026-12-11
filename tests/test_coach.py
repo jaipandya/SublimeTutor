@@ -81,14 +81,15 @@ class DrillTests(unittest.TestCase):
         # Otherwise the coach couldn't tell which shortcut was used
         for d in self.every_drill():
             for other in drills.GENERATORS:
-                if other != d.skill:
+                if other != d.skill and \
+                        edits.OPERATIONS[other] is not edits.OPERATIONS[d.skill]:
                     self.assertFalse(d.solved_by(edits.apply(other, d.start, d.times)),
                                      (d.skill, other, d.start))
 
     def test_marks_and_cursor_are_on_real_lines(self):
         for d in self.every_drill():
             self.assertTrue(all(0 <= r < len(d.start.lines) for r in d.marks))
-            self.assertIn(d.start.row, d.marks)
+            self.assertIn(d.start.selection()[0][0], d.marks)
             self.assertLessEqual(d.start.col, len(d.start.lines[d.start.row]))
 
     def test_same_seed_same_drill(self):
@@ -99,15 +100,20 @@ class DrillTests(unittest.TestCase):
         for track, _, _ in drills.TRACKS:
             for skill_id in drills.GENERATORS:
                 texts = {drills.generate(skill_id, seed, 1, track).start.text() for seed in SEEDS}
-                # Lines in a fixed order allow fewer variations than lists do
+                # Lines in a fixed order, and code blocks, allow fewer variations
                 least = 60 if skill_id.startswith("swap") else 120
+                if skill_id in ("indent", "unindent", "indent_selection"):
+                    least = 12
+                if skill_id == "wrap_lines":
+                    least = 6
                 self.assertGreater(len(texts), least, (track, skill_id))
 
     def test_files_match_the_kind_of_work(self):
         for track in ("python", "web", "ops"):
             files = {drills.generate(s, seed, 0, track).file
                      for s in drills.GENERATORS for seed in range(60)}
-            allowed = {k.file for k in drills.KITS if track in k.tracks}
+            allowed = {k.file for k in drills.KITS + [drills.HTML_KIT] if track in k.tracks}
+            allowed |= {item[0] for item in drills.BLOCKS + drills.LONG if track in item[2]}
             self.assertLessEqual(files, allowed, track)
             self.assertGreaterEqual(len(files), 4, track)
 
@@ -637,11 +643,10 @@ class RenderTests(unittest.TestCase):
     def test_pictures_are_drawn_by_the_simulator(self):
         for skill_id in SKILLS:
             html = render.picture(skill_id)
-            lines, row, col, _, _ = render.PICTURES[skill_id]
-            after = edits.apply(skill_id, edits.Buffer(lines, row, col))
+            after = edits.apply(skill_id, render.picture_buffer(skill_id))
             for line in after.lines:
                 if line:
-                    self.assertIn(line.replace(" ", "&nbsp;"), html)
+                    self.assertIn(render.esc(line).replace(" ", "&nbsp;"), html)
 
     def test_stylesheet_uses_selectors_minihtml_supports(self):
         # A compound class followed by a descendant (".a.b .c") is ignored

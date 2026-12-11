@@ -361,7 +361,8 @@ def page(body):
 
 CARET = "\u258f"   # where the cursor is, in a picture
 LINES = ["one", "two", "three", "four"]
-# skill: (lines, row, col, marks before, marks after); marks highlight rows
+# skill: (lines, row, col, marks before, marks after); marks highlight rows.
+# Optional extras: {"sels": …, "syntax": …, "width": …}
 PICTURES = {
     "add_line_after": (LINES, 1, 1, {1: "cur"}, {2: "new"}),
     "add_line_before": (LINES, 1, 1, {1: "cur"}, {1: "new"}),
@@ -377,8 +378,31 @@ PICTURES = {
     "upper_case": (["debug=false"], 0, 2, {0: "cur"}, {0: "new"}),
     "lower_case": (["IMPORT os"], 0, 2, {0: "cur"}, {0: "new"}),
     "transpose": (["retrun x"], 0, 4, {0: "cur"}, {0: "new"}),
+    "indent": (["if ok:", "run()"], 1, 0, {1: "cur"}, {1: "new"}),
+    "unindent": (["if ok:", "        run()"], 1, 8, {1: "cur"}, {1: "new"}),
+    "indent_selection": (["if ok:", "a()", "b()"], 1, 0, {1: "cur", 2: "cur"},
+                         {1: "new", 2: "new"}, {"sels": [((1, 0), (2, 3))]}),
+    "toggle_comment": (["x = 1", "print(x)"], 1, 0, {1: "cur"}, {1: "new"},
+                       {"syntax": "Python"}),
+    "sort_lines": (["redis", "flask", "pytest"], 0, 0, {0: "cur", 1: "cur", 2: "cur"},
+                   {0: "new", 1: "new", 2: "new"}),
+    "wrap_lines": (["one two three four"], 0, 0, {0: "cur"}, {0: "new", 1: "new"},
+                   {"width": 10}),
+    "close_tag": (["<li>Home"], 0, 8, {0: "cur"}, {0: "new"}, {"syntax": "HTML"}),
 }
 PICTURE = LINES
+
+
+def _spec(skill_id):
+    spec = PICTURES[skill_id]
+    extra = spec[5] if len(spec) > 5 else {}
+    return spec[:5] + (extra,)
+
+
+def picture_buffer(skill_id):
+    lines, row, col, _, _, extra = _spec(skill_id)
+    return edits.Buffer(lines, row, col, sels=extra.get("sels"), syntax=extra.get("syntax", ""),
+                        wrap_width=extra.get("width", 0))
 
 
 def picture(skill_id):
@@ -388,11 +412,11 @@ def picture(skill_id):
     """
     if skill_id not in PICTURES:
         return ""
-    lines, row, col, marks_before, marks_after = PICTURES[skill_id]
-    before = edits.Buffer(lines, row, col)
+    lines, row, col, marks_before, marks_after, extra = _spec(skill_id)
+    before = picture_buffer(skill_id)
     after = edits.apply(skill_id, before)
     shown = list(before.lines)
-    if len(lines) == 1:
+    if len(lines) == 1 and "width" not in extra:
         shown[row] = shown[row][:col] + CARET + shown[row][col:]
     width = max(11, max(len(line) for line in shown + after.lines) + 1)
     return columns([('<span class="cell label">Before</span>', 6, shown, marks_before),

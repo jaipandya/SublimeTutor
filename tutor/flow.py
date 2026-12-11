@@ -80,15 +80,17 @@ class Coach:
     def track(self):
         return self.progress.get("track") or "mix"
 
-    def _load(self, buffer, marks=(), note="", editable=True, file=None, syntax=None):
+    def _load(self, buffer, marks=(), note="", editable=True, file=None, syntax=None,
+              settings=None):
         self.commands = []
         self.feedback = None
         self.loaded_at = self.clock()
         self._emit(do="load", buffer=buffer, marks=list(marks), note=note, editable=editable,
-                   file=file, syntax=syntax)
+                   file=file, syntax=syntax, settings=settings or {})
 
     def _load_drill(self, drill):
-        self._load(drill.start, drill.marks, drill.note, file=drill.file, syntax=drill.syntax)
+        self._load(drill.start, drill.marks, drill.note, file=drill.file, syntax=drill.syntax,
+                   settings=drill.settings)
 
     def _timed(self, skill_id):
         """Seconds this exercise took, and whether it's a new best for the skill."""

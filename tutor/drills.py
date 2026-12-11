@@ -22,6 +22,8 @@ SYNTAX = {
     "bash": "Packages/ShellScript/Bash.sublime-syntax",
     "yaml": "Packages/YAML/YAML.sublime-syntax",
     "gitignore": "Packages/Git Formats/Git Ignore.sublime-syntax",
+    "html": "Packages/HTML/HTML.sublime-syntax",
+    "markdown": "Packages/Markdown/Markdown.sublime-syntax",
     "plain": PLAIN,
 }
 
@@ -197,10 +199,11 @@ class Drill:
     """One exercise: start here, end there, with this many presses."""
 
     __slots__ = ("skill", "start", "expected", "marks", "task", "note", "times", "file",
-                 "syntax")
+                 "syntax", "settings")
 
     def __init__(self, skill, start, expected, marks, task, note, times=1, file="practice.txt",
-                 syntax=PLAIN):
+                 syntax=PLAIN, settings=None):
+        self.settings = settings or {}  # view settings for the exercise, such as a ruler
         self.skill = skill
         self.start = start
         self.expected = expected
@@ -232,7 +235,7 @@ def code(text):
 
 
 def _make(skill, rng, kit, lines, row, task, note, times=1, marks=None):
-    start = edits.Buffer(lines, row, rng.randint(0, len(lines[row])))
+    start = edits.Buffer(lines, row, rng.randint(0, len(lines[row])), syntax=kit.syntax)
     expected = edits.apply(skill, start, times)
     return Drill(skill, start, expected, marks if marks is not None else [row], task, note,
                  times, kit.file, kit.syntax)
@@ -511,6 +514,13 @@ NOTES = {
     "upper_case": "upper case",
     "lower_case": "lower case",
     "transpose": "swap",
+    "indent": "indent",
+    "unindent": "unindent",
+    "indent_selection": "indent",
+    "toggle_comment": "comment",
+    "sort_lines": "sort",
+    "wrap_lines": "wrap",
+    "close_tag": "close the tag",
 }
 
 
@@ -551,6 +561,282 @@ def transpose(rng, level, track):
     return _word_drill(rng, level, track, "transpose", _transpose)
 
 
+# ----- chapter 3: tidy code -------------------------------------------------------
+
+# Code with blocks, for indenting: (file, syntax, tracks, lines)
+BLOCKS = [
+    ("app.py", "python", ("python",),
+     ["def main():", "    config = load_config()", "    db = connect(config.database_url)",
+      "    report = build_report(db.fetch_users())", "    send_report(report)", "",
+      "main()"]),
+    ("app.py", "python", ("python",),
+     ["for user in users:", "    if user.is_active:", "        send_digest(user)",
+      "    user.last_seen = now()", "    db.save(user)", "", "db.commit()"]),
+    ("app.js", "javascript", ("web",),
+     ["async function loadUsers() {", "    const res = await fetch('/api/users');",
+      "    const data = await res.json();", "    render(data.items);", "}", "",
+      "loadUsers();"]),
+    ("app.js", "javascript", ("web",),
+     ["app.get('/health', (req, res) => {", "    const uptime = process.uptime();",
+      "    res.json({ ok: true, uptime });", "});", "", "app.listen(PORT);"]),
+    ("deploy.sh", "bash", ("ops",),
+     ["deploy() {", "    git pull --rebase", "    npm ci", "    npm run build",
+      "    sudo systemctl restart app", "}", "", "deploy"]),
+    ("deploy.sh", "bash", ("ops",),
+     ["for host in web-1 web-2 web-3; do", "    ssh \"$host\" 'sudo apt update'",
+      "    ssh \"$host\" 'sudo systemctl restart nginx'", "done", "",
+      "echo 'All hosts updated'"]),
+    ("app.py", "python", ("python",),
+     ["def load_config(path):", "    with open(path) as f:", "        data = json.load(f)",
+      "    data.setdefault('debug', False)", "    return Config(**data)", "",
+      "config = load_config('settings.json')"]),
+    ("app.py", "python", ("python",),
+     ["try:", "    response = requests.get(url, timeout=10)",
+      "    response.raise_for_status()", "except requests.Timeout:",
+      "    log.warning('Timed out: %s', url)", "    retry(url)", "", "log.info('Done')"]),
+    ("tests/test_report.py", "python", ("python",),
+     ["def test_report_counts_active_users():", "    users = [User(active=True), User()]",
+      "    report = build_report(users)", "    assert report.active == 1",
+      "    assert report.total == 2", "", "test_report_counts_active_users()"]),
+    ("app.js", "javascript", ("web",),
+     ["if (!user) {", "    showLogin();", "    track('login_shown');", "    return;", "}", "",
+      "renderDashboard(user);"]),
+    ("app.js", "javascript", ("web",),
+     ["for (const item of cart.items) {", "    total += item.price * item.quantity;",
+      "    count += item.quantity;", "    log(item.name);", "}", "", "showTotal(total);"]),
+    ("app.test.js", "javascript", ("web",),
+     ["test('adds the price of every item', () => {",
+      "    const cart = { items: [{ price: 2 }, { price: 3 }] };",
+      "    const total = sumPrices(cart);", "    expect(total).toBe(5);", "});", "",
+      "runTests();"]),
+    ("backup.sh", "bash", ("ops",),
+     ["backup() {", "    pg_dump app > /backups/app.sql", "    gzip -f /backups/app.sql",
+      "    aws s3 cp /backups/app.sql.gz s3://example-backups/", "}", "", "backup"]),
+    ("deploy.sh", "bash", ("ops",),
+     ["if [ \"$APP_ENV\" = production ]; then", "    npm run build",
+      "    sudo systemctl restart app", "    notify 'Deployed to production'", "fi", "",
+      "echo 'Done'"]),
+    ("healthcheck.sh", "bash", ("ops",),
+     ["while true; do", "    curl -fsS http://localhost:8080/health || alert",
+      "    date >> /var/log/healthcheck.log", "    sleep 60", "done", "",
+      "echo 'Stopped'"]),
+]
+
+# Lines too long for the ruler: (file, syntax, tracks, line)
+LONG = [
+    ("app.py", "python", ("python",),
+     "# Retry failed payments up to three times before marking the order as failed and "
+     "emailing the customer."),
+    ("app.py", "python", ("python",),
+     "# Load the settings from the environment first, so that tests can override them "
+     "without touching the config file."),
+    ("app.js", "javascript", ("web",),
+     "// Cache the user list for five minutes: the dashboard asks for it on every page "
+     "load and it rarely changes."),
+    ("app.js", "javascript", ("web",),
+     "// Debounce the search box so that we send one request when the user stops typing, "
+     "not one per key press."),
+    ("deploy.sh", "bash", ("ops",),
+     "# Restart the app only after the build succeeds, so that a broken build never "
+     "replaces the running version."),
+    ("deploy.sh", "bash", ("ops",),
+     "# Keep thirty days of logs: older files are compressed and uploaded to the backup "
+     "bucket before they are deleted."),
+    ("README.md", "markdown", ("python", "web", "ops"),
+     "Run the test suite before you open a pull request, and add a test for every bug you "
+     "fix so that it stays fixed."),
+    ("README.md", "markdown", ("python", "web", "ops"),
+     "The app reads its settings from environment variables, so the same build runs in "
+     "development, staging and production."),
+    ("app.py", "python", ("python",),
+     "# Parse the CSV in chunks: the nightly export can be several gigabytes, which is "
+     "more than the worker has memory for."),
+    ("app.py", "python", ("python",),
+     "# Use the replica for reports so that long queries never slow down the database "
+     "that serves the website."),
+    ("app.js", "javascript", ("web",),
+     "// Prefetch the next page while the user reads this one, so that clicking Next "
+     "feels instant on slow connections."),
+    ("app.js", "javascript", ("web",),
+     "// Keep the form values in local storage, so that a refresh or a crash never loses "
+     "what the user typed."),
+    ("deploy.sh", "bash", ("ops",),
+     "# Drain the node from the load balancer first, so that requests in flight finish "
+     "before the service restarts."),
+    ("ci.yml", "yaml", ("web", "ops"),
+     "# Run the slow end-to-end tests only on the main branch, to keep pull request checks "
+     "under five minutes."),
+    ("README.md", "markdown", ("python", "web", "ops"),
+     "If the build fails on your machine but passes in CI, delete the cache folder and the "
+     "virtual environment, then try again."),
+    ("CHANGELOG.md", "markdown", ("python", "web", "ops"),
+     "Search results now load as you type, and the filters remember what you chose the "
+     "last time you searched."),
+]
+WRAP_WIDTHS = (48, 56, 64, 72)
+
+HTML_KIT = Kit("index.html", "html", ("python", "web", "ops"),
+               pool=["<title>Release notes</title>", "<h1>What's new</h1>",
+                     "<li>Faster search</li>", "<li>Dark mode</li>",
+                     "<p>Sign in to see your dashboard.</p>", "<button>Save changes</button>",
+                     "<a href=\"/docs\">Read the docs</a>", "<td>Pending</td>",
+                     "<label>Email</label>", "<strong>Note:</strong>"])
+
+
+def _for_track(items, track):
+    return [i for i in items if track == "mix" or track in i[2]] or list(items)
+
+
+def _block_drill(rng, level, track, skill):
+    file, syntax, _, lines = rng.choice(_for_track(BLOCKS, track))
+    lines = list(lines)
+    body = [i for i, line in enumerate(lines) if line.startswith("    ")]
+    top = [i for i, line in enumerate(lines) if line and not line.startswith((" ", "}"))
+           and i > 0 and not line.endswith(("{", ":", "do"))]
+    task_note = None
+    if skill == "indent":
+        row = rng.choice(body)
+        lines[row] = lines[row][4:]
+        task = "%s belongs inside the block above it. Indent it." % code(lines[row].strip())
+        sels = None
+    elif skill == "unindent":
+        if top and rng.random() < 0.5:
+            row = rng.choice(top)
+            lines[row] = "    " + lines[row]
+            task = "%s should run at the top level, not inside the block. Unindent it." % (
+                code(lines[row].strip()))
+        else:
+            row = rng.choice(body)
+            lines[row] = "    " + lines[row]
+            task = "%s is indented one level too far. Unindent it." % code(lines[row].strip())
+        sels = None
+    else:
+        runs = [i for i in body if i + 1 in body]
+        first = rng.choice(runs)
+        last = first + 1
+        if last + 1 in body and rng.random() < 0.5:
+            last += 1
+        for r in range(first, last + 1):
+            lines[r] = lines[r][4:]
+        row = first
+        sels = [((first, 0), (last, len(lines[last])))]
+        task = "These %d lines belong inside the block. They're selected: indent them " \
+               "together." % (last - first + 1)
+        task_note = "indent these"
+    kit_syntax = SYNTAX[syntax]
+    # The cursor inside the line's text, never at the edge of its indentation,
+    # where deleting a word would remove the same spaces
+    indent_len = len(lines[row]) - len(lines[row].lstrip(" "))
+    col = rng.randint(indent_len + 1, len(lines[row])) if lines[row].strip() else 0
+    start = edits.Buffer(lines, row, col, sels=sels, syntax=kit_syntax)
+    expected = edits.apply(skill, start)
+    marks = list(range(row, (sels[0][1][0] if sels else row) + 1))
+    return Drill(skill, start, expected, marks, task, task_note or NOTES[skill], 1, file,
+                 kit_syntax)
+
+
+def indent(rng, level, track):
+    return _block_drill(rng, level, track, "indent")
+
+
+def unindent(rng, level, track):
+    return _block_drill(rng, level, track, "unindent")
+
+
+def indent_selection(rng, level, track):
+    return _block_drill(rng, level, track, "indent_selection")
+
+
+def toggle_comment(rng, level, track):
+    for _ in range(200):
+        kit = rng.choice([k for k in kits(track, "pool") + kits(track, "ordered")
+                          if edits.comment_marks(k.syntax)])
+        pool = kit.pool or rng.choice(kit.ordered)
+        lines = _sample(rng, pool, 3 + level, 5 + level)
+        row = rng.randint(0, len(lines) - 1)
+        if kit.debug and rng.random() < 0.5:
+            line = rng.choice(kit.debug)
+            lines.insert(row, line)
+            task = "Comment out %s for now, without deleting it." % code(line)
+        elif rng.random() < 0.5:
+            task = "Comment out %s for now, without deleting it." % code(lines[row])
+        else:
+            original = lines[row]
+            start = edits.Buffer([original], 0, 0, syntax=kit.syntax)
+            lines[row] = edits.toggle_comment(start).lines[0]
+            task = "Bring back the commented-out %s." % code(original)
+        if len(set(lines)) != len(lines):
+            continue
+        # The cursor inside the text, past any comment mark, where no other
+        # shortcut could do the same
+        line = lines[row]
+        lead = len(line) - len(line.lstrip(" #/-*"))
+        col = rng.randint(lead + 1, len(line)) if lead < len(line) else len(line)
+        start = edits.Buffer(lines, row, col, syntax=kit.syntax)
+        expected = edits.apply("toggle_comment", start)
+        if expected.lines == start.lines:
+            continue
+        return Drill("toggle_comment", start, expected, [row], task, NOTES["toggle_comment"], 1,
+                     kit.file, kit.syntax)
+    raise RuntimeError("no comment exercise")
+
+
+SORTABLE = ("requirements.txt", ".gitignore", "app.py", "app.js", ".env", "styles.css")
+
+
+def sort_lines(rng, level, track):
+    choices = [k for k in kits(track, "pool") if k.file in SORTABLE] or \
+        [k for k in KITS if k.file in SORTABLE]
+    for _ in range(100):
+        kit = rng.choice(choices)
+        lines = _sample(rng, kit.pool, 4 + level, 6 + level)
+        # At least three lines out of place, or moving one line would do
+        if sum(a != b for a, b in zip(lines, sorted(lines, key=str.lower))) < 3:
+            continue
+        if level >= 1 and kit.ordered:
+            # Sort only the block, with code after it: the block is selected
+            after = _run(rng, rng.choice(kit.ordered), 2, 3)
+            all_lines = lines + [""] + after
+            sels = [((0, 0), (len(lines) - 1, len(lines[-1])))]
+            task = "Sort the selected lines of %s alphabetically, and only those." % (
+                code(kit.file))
+        else:
+            all_lines = lines
+            sels = None
+            task = "Sort %s alphabetically: nothing needs selecting." % code(kit.file)
+        start = edits.Buffer(all_lines, 0, 0, sels=sels, syntax=kit.syntax)
+        expected = edits.apply("sort_lines", start)
+        return Drill("sort_lines", start, expected, list(range(len(lines))), task,
+                     NOTES["sort_lines"], 1, kit.file, kit.syntax)
+    raise RuntimeError("no sort exercise")
+
+
+def wrap_lines(rng, level, track):
+    file, syntax, _, line = rng.choice(_for_track(LONG, track))
+    kit_syntax = SYNTAX[syntax]
+    width = rng.choice(WRAP_WIDTHS)
+    start = edits.Buffer([line], 0, rng.randint(0, 20), syntax=kit_syntax, wrap_width=width)
+    expected = edits.apply("wrap_lines", start)
+    return Drill("wrap_lines", start, expected, [0],
+                 "This line runs past the ruler. Wrap it so every line fits.",
+                 NOTES["wrap_lines"], 1, file, kit_syntax,
+                 settings={"rulers": [width], "wrap_width": width})
+
+
+def close_tag(rng, level, track):
+    lines = _sample(rng, HTML_KIT.pool, 3 + level, 5 + level)
+    row = rng.randint(0, len(lines) - 1)
+    line = lines[row]
+    cut = line.rindex("</")
+    tag = line[cut:]
+    lines[row] = line[:cut]
+    start = edits.Buffer(lines, row, cut, syntax=HTML_KIT.syntax)
+    expected = edits.apply("close_tag", start)
+    return Drill("close_tag", start, expected, [row],
+                 "This element is missing its %s. Close it." % code(tag),
+                 NOTES["close_tag"], 1, HTML_KIT.file, HTML_KIT.syntax)
+
+
 GENERATORS = {
     "add_line_after": add_line_after,
     "add_line_before": add_line_before,
@@ -566,12 +852,37 @@ GENERATORS = {
     "upper_case": upper_case,
     "lower_case": lower_case,
     "transpose": transpose,
+    "indent": indent,
+    "unindent": unindent,
+    "indent_selection": indent_selection,
+    "toggle_comment": toggle_comment,
+    "sort_lines": sort_lines,
+    "wrap_lines": wrap_lines,
+    "close_tag": close_tag,
 }
+
+
+def _ambiguous(drill):
+    """Whether another shortcut would also solve the exercise.
+
+    Then the coach couldn't tell which one was used, so such exercises are
+    never given.
+    """
+    mine = edits.OPERATIONS.get(drill.skill)
+    for name, op in edits.OPERATIONS.items():
+        if op is not mine and drill.solved_by(edits.apply(name, drill.start, drill.times)):
+            return True
+    return False
 
 
 def generate(skill, seed, level=0, track="mix"):
     """A fresh exercise for a skill. level 0..2 makes it a little longer."""
-    return GENERATORS[skill](random.Random(seed), level, track)
+    rng = random.Random(seed)
+    for _ in range(50):
+        drill = GENERATORS[skill](rng, level, track)
+        if not _ambiguous(drill):
+            return drill
+    raise RuntimeError("no unambiguous %s exercise" % skill)
 
 
 def short_file(rng, track, longest=24, least=5):

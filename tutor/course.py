@@ -180,8 +180,8 @@ TIDY = Chapter(
               "Unindented", "The bracket that points left, with your main modifier."),
         Skill("indent_selection", "Indent a selection with Tab",
               "With several lines selected, Tab indents them all instead of replacing them.",
-              "It's the key your fingers already reach for, and it works on whole blocks.",
-              "Shift and Tab does the opposite: it unindents the selection.",
+              "Your fingers already reach for Tab, and now it moves whole blocks.",
+              "Shift and Tab does the opposite: it moves the selection back out.",
               "Indented", "The key you'd press to indent one line by hand."),
         Skill("toggle_comment", "Toggle comment",
               "Comments out the current line, or every selected line, in the file's own syntax. "
@@ -192,7 +192,7 @@ TIDY = Chapter(
               "Toggled", "The key that has a slash on it, with your main modifier."),
         Skill("sort_lines", "Sort lines",
               "Sorts the selected lines, or the whole file, alphabetically.",
-              "Imports, dependency lists and .gitignore files read best in order, and merge "
+              "Imports, dependency lists and `.gitignore` files read best in order, and merge "
               "with fewer conflicts.",
               "Select just the block you want sorted; with no selection the whole file is.",
               "Sorted", "A function key, near the top left of the row."),
@@ -214,11 +214,10 @@ TIDY = Chapter(
     ],
 )
 
-CHAPTERS = [LINES, WORDS]
+CHAPTERS = [LINES, WORDS, TIDY]
 
 # The rest of the course, shown on the home screen as coming soon
 UPCOMING = [
-    ("Tidy code", "Indent, comment, sort and wrap."),
     ("Selections", "Lines, words, brackets and everything in between."),
     ("Multiple cursors", "Edit many places at once."),
     ("Find and replace", "Find anything, then change it everywhere."),
@@ -231,8 +230,6 @@ UPCOMING = [
 # Shortcuts in source/shortcuts.json that chapters still to be written will
 # teach, by chapter. Empty once the course is complete.
 PLANNED = {
-    "Tidy code": ["indent", "unindent", "toggle_comment", "sort_lines", "wrap_lines",
-                  "close_tag", "indent_selection"],
     "Selections": ["expand_to_line", "expand_to_brackets", "expand_to_scope", "expand_smart",
                    "select_all", "goto_matching_bracket", "line_start", "line_end",
                    "line_start_alt", "line_end_alt"],

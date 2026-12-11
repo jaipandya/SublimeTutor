@@ -66,8 +66,14 @@ class SublimeTutorLiveEditsCommand(sublime_plugin.WindowCommand):
         for case in cases:
             if view.settings().get("syntax") != case["syntax"]:
                 view.assign_syntax(case["syntax"])
-            view.run_command("sublime_tutor_replace", {"text": case["text"], "row": case["row"],
-                                                       "col": case["col"]})
+            for key, value in dict({"rulers": [], "wrap_width": 0},
+                                   **case.get("settings", {})).items():
+                view.settings().set(key, value)
+            for key, value in {"translate_tabs_to_spaces": True, "tab_size": 4,
+                               "detect_indentation": False, "auto_complete": False}.items():
+                view.settings().set(key, value)
+            view.run_command("sublime_tutor_replace", {"text": case["text"],
+                                                       "sels": case["sels"]})
             for _ in range(case["times"]):
                 view.run_command(case["command"], case["args"])
             row, col = view.rowcol(view.sel()[0].b)
