@@ -130,6 +130,7 @@ class Session:
         self._placeholder()
 
     def _effect_load(self, effect):
+        self.last_load = effect
         view = self.practice
         buffer = effect["buffer"]
         self.loading = True
@@ -216,6 +217,23 @@ class Session:
         # and keys like Enter and 1 to 4, all happen there
         self.window.focus_view(self.practice)
 
+    def restore(self):
+        """Bring back a practice file or coach that was closed."""
+        if not self.window.is_valid():
+            return
+        if not self.practice.is_valid():
+            self.practice = make_practice(self.window)
+            self.phantoms = sublime.PhantomSet(self.practice, "sublime_tutor_message")
+            if getattr(self, "last_load", None):
+                self._effect_load(self.last_load)
+            self._effect_phase({"value": self.phase})
+            self.draw()
+        if self.sheet is None or self.sheet.window() is None:
+            self.sheet = self.window.new_html_sheet("Sublime Tutor", "", 0, 1)
+            self.window.settings().set("sublime_tutor_sheet", self.sheet.id())
+            self.draw()
+            self.window.focus_view(self.practice)
+
     def keep_keyboard(self):
         """Keep the keyboard in the practice file.
 
@@ -224,8 +242,9 @@ class Session:
         doesn't report that focus moved either, so this checks four times a
         second, while the tutor window is open, and hands the keyboard back.
         """
-        if not self.alive():
+        if not self.window.is_valid():
             return
+        self.restore()
         sheet = self.window.active_sheet()
         if sheet and self.sheet and sheet.id() == self.sheet.id():
             self.window.focus_view(self.practice)
@@ -280,7 +299,9 @@ def session_for(window):
     if window is None:
         return None
     session = SESSIONS.get(window.id())
-    if session and session.alive():
+    if session and session.window.is_valid():
+        if not session.practice.is_valid():
+            session.restore()
         return session
     SESSIONS.pop(window.id(), None)
     return None
@@ -291,25 +312,8 @@ def session_for_view(view):
     return session_for(window) if window else None
 
 
-def start():
-    for window in sublime.windows():
-        session = session_for(window)
-        if session:
-            window.bring_to_front()
-            window.focus_view(session.practice)
-            return session
-    sublime.run_command("new_window")
-    window = sublime.active_window()
-    settings = sublime.load_settings(SETTINGS)
-    width = min(max(float(settings.get("coach_width", 0.42)), 0.3), 0.6)
-    window.set_layout({"cols": [0.0, 1.0 - width, 1.0], "rows": [0.0, 1.0],
-                       "cells": [[0, 0, 1, 1], [1, 0, 2, 1]]})
-    if hasattr(window, "set_sidebar_visible"):
-        window.set_sidebar_visible(False)
-    if hasattr(window, "set_minimap_visible"):
-        window.set_minimap_visible(False)
-    window.settings().set("sublime_tutor_window", True)
-
+def make_practice(window):
+    """The practice file: a scratch view in the left group."""
     practice = window.new_file()
     window.set_view_index(practice, 0, 0)
     practice.set_scratch(True)
@@ -335,9 +339,33 @@ def start():
         "margin": 12,
     }.items():
         s.set(key, value)
-    font_size = settings.get("practice_font_size")
+    font_size = sublime.load_settings(SETTINGS).get("practice_font_size")
     if font_size:
         s.set("font_size", font_size)
+
+    return practice
+
+
+def start():
+    for window in sublime.windows():
+        session = session_for(window)
+        if session:
+            window.bring_to_front()
+            window.focus_view(session.practice)
+            return session
+    sublime.run_command("new_window")
+    window = sublime.active_window()
+    settings = sublime.load_settings(SETTINGS)
+    width = min(max(float(settings.get("coach_width", 0.42)), 0.3), 0.6)
+    window.set_layout({"cols": [0.0, 1.0 - width, 1.0], "rows": [0.0, 1.0],
+                       "cells": [[0, 0, 1, 1], [1, 0, 2, 1]]})
+    if hasattr(window, "set_sidebar_visible"):
+        window.set_sidebar_visible(False)
+    if hasattr(window, "set_minimap_visible"):
+        window.set_minimap_visible(False)
+    window.settings().set("sublime_tutor_window", True)
+
+    practice = make_practice(window)
 
     sheet = window.new_html_sheet("Sublime Tutor", "", 0, 1)
     window.settings().set("sublime_tutor_sheet", sheet.id())

@@ -72,6 +72,7 @@ class Live:
         self.window_id = None
         self.shot_names = set()
         self.presses = 0
+        self.retries = 0
 
     # ----- Sublime Text ------------------------------------------------------
 
@@ -125,6 +126,20 @@ class Live:
             raise Failure("could not press %s: %s" % (key, result.stderr.strip()))
         self.presses += 1
         time.sleep(0.25)
+
+    def enter_until(self, test, what):
+        """Press Return and wait; press it once more if it got lost on the way.
+
+        Keys go to whatever Sublime Text window macOS has in front, and now and
+        then one goes astray while windows switch. The retry is counted.
+        """
+        self.press("enter")
+        try:
+            return self.wait_for(test, what, timeout=3)
+        except Failure:
+            self.retries += 1
+            self.press("enter")
+            return self.wait_for(test, what)
 
     def press_skill(self, skill_id, times=1):
         for _ in range(times):
@@ -193,11 +208,9 @@ class Live:
         self.press(str(TRACK_KEYS[self.track]))
         s = self.wait_for(lambda s: s["screen"] == "home", "the home screen")
         self.shot("home")
-        self.press("enter")
-        s = self.wait_for(lambda s: s["screen"] == "intro", "the chapter intro")
+        s = self.enter_until(lambda s: s["screen"] == "intro", "the chapter intro")
         self.shot("intro")
-        self.press("enter")
-        s = self.wait_for(lambda s: s["screen"] == "step", "the first step")
+        s = self.enter_until(lambda s: s["screen"] == "step", "the first step")
         exercises = 0
         while s["screen"] == "step":
             step = s["step"]
@@ -219,8 +232,7 @@ class Live:
             s = self.wait_for(lambda s: s.get("step_done"), "step %d to finish" % step)
             if step in (0, 6):
                 self.shot("step%d-done" % (step + 1))
-            self.press("enter")
-            s = self.wait_for(lambda s: s["screen"] != "step" or s["step"] == step + 1,
+            s = self.enter_until(lambda s: s["screen"] != "step" or s["step"] == step + 1,
                               "the next step")
         if s["screen"] != "quiz":
             raise Failure("expected the quiz, got %s" % s["screen"])
@@ -236,8 +248,7 @@ class Live:
             right += bool(s["answered"]["correct"])
             self.shot("quiz-%s-answered" % fmt)
             index = s["index"]
-            self.press("enter")
-            s = self.wait_for(lambda s: s["screen"] != "quiz" or s["index"] == index + 1,
+            s = self.enter_until(lambda s: s["screen"] != "quiz" or s["index"] == index + 1,
                               "the next question")
         if right != s["progress"]["chapters"].get("lines", {}).get("right", right):
             pass
@@ -250,11 +261,9 @@ class Live:
             self.press_skill(skill_id)
         s = self.wait_for(lambda s: s.get("done"), "the challenge to be tidy")
         self.shot("challenge-done")
-        self.press("enter")
-        s = self.wait_for(lambda s: s["screen"] == "summary", "the summary")
+        s = self.enter_until(lambda s: s["screen"] == "summary", "the summary")
         self.shot("summary")
-        self.press("enter")
-        s = self.wait_for(lambda s: s["screen"] == "home", "the home screen again")
+        s = self.enter_until(lambda s: s["screen"] == "home", "the home screen again")
         self.shot("home-after")
         saved = self.wait_for_progress()
         problems = []
@@ -314,7 +323,8 @@ def main():
         live.command("sublime_tutor")
         exercises, right = live.run()
         print("Live test passed: %d exercises and the quiz (%d right), the challenge and the "
-              "summary, with %d real key presses." % (exercises, right, live.presses))
+              "summary, with %d real key presses (%d lost Return presses retried)."
+              % (exercises, right, live.presses, live.retries))
         if args.shots:
             print("Screenshots: %s" % args.shots)
         return 0
