@@ -1,54 +1,97 @@
 # coding: utf-8
-"""Sublime Tutor: an interactive tutorial for Sublime Text.
+"""Sublime Tutor: learn Sublime Text by pressing the keys.
 
-Defines the sublime_tutor command, used by the Help menu, the command palette
-and the example key binding in Example.sublime-keymap. It opens the tutorial
-for the current platform as a project in a new window.
+The commands and event listeners that Sublime Text loads. They stay thin:
+the coach lives in tutor/, and tutor/driver.py connects it to the editor.
 """
-import os
-import subprocess
+import sys
 
-import sublime
-import sublime_plugin
+# Sublime Text reloads this file when the package changes, but not the modules
+# it imports. Forget them, so a reload picks up every change.
+_PREFIX = __package__ + ".tutor"
+for _name in [n for n in sys.modules if n == _PREFIX or n.startswith(_PREFIX + ".")]:
+    del sys.modules[_name]
 
-PACKAGE_DIR = os.path.dirname(os.path.realpath(__file__))
+import sublime  # noqa: E402
+import sublime_plugin  # noqa: E402
 
-# Tutorial folder for each value of sublime.platform()
-TUTORIAL_DIRS = {"osx": "macos", "windows": "windows", "linux": "linux"}
-
-
-def tutorial_dir(platform):
-    """Folder with the lessons for the given platform."""
-    return os.path.join(PACKAGE_DIR, "tutorial", TUTORIAL_DIRS.get(platform, "linux"))
+from .tutor import driver  # noqa: E402
 
 
-def command_line(executable, platform):
-    """The program that opens files and projects in Sublime Text.
-
-    On macOS sublime.executable_path() is the app's internal binary, so use
-    the subl helper that ships inside the app bundle instead.
-    """
-    if platform == "osx" and ".app/" in executable:
-        app = executable[:executable.rfind(".app/") + 5]
-        return app + "Contents/SharedSupport/bin/subl"
-    return executable
+def plugin_loaded():
+    driver.adopt()
 
 
 class SublimeTutorCommand(sublime_plugin.WindowCommand):
-    """Open Sublime Tutor in a new window."""
+    """Open the tutor, or bring its window to the front."""
 
     def run(self):
-        platform = sublime.platform()
-        folder = tutorial_dir(platform)
-        project = os.path.join(folder, "sublimetutor.sublime-project")
-        readme = os.path.join(folder, "README.md")
-        if not os.path.isfile(project):
-            sublime.error_message(
-                "Sublime Tutor could not find its lessons in:\n\n%s\n\n"
-                "Please reinstall the Sublime Tutor package." % folder)
+        driver.start()
+
+
+class SublimeTutorActionCommand(sublime_plugin.WindowCommand):
+    """A coach action: next, hint, reset, skip, home, answer, review, practice."""
+
+    def run(self, name, arg=None):
+        session = driver.session_for(self.window)
+        if session:
+            session.action(name, arg)
+        elif name in ("review", "practice"):
+            driver.start().action(name, arg)
+
+    def is_enabled(self, name=None, arg=None):
+        return name in ("review", "practice") or driver.session_for(self.window) is not None
+
+
+class SublimeTutorReplaceCommand(sublime_plugin.TextCommand):
+    """Put an exercise's text in the practice file, with the cursor placed."""
+
+    def run(self, edit, text, row=0, col=0):
+        view = self.view
+        view.replace(edit, sublime.Region(0, view.size()), text)
+        point = view.text_point(row, col)
+        view.sel().clear()
+        view.sel().add(sublime.Region(point, point))
+        view.show(point)
+
+
+class SublimeTutorNoopCommand(sublime_plugin.TextCommand):
+    """The command of the key observers. It never runs: see tools/keymaps.py."""
+
+    def run(self, edit):
+        pass
+
+
+class SublimeTutorListener(sublime_plugin.EventListener):
+
+    def on_query_context(self, view, key, operator, operand, match_all):
+        if not key.startswith("sublime_tutor."):
+            return None
+        session = driver.session_for_view(view)
+        if key == "sublime_tutor.pressed":
+            # Note the key press, then answer no, so Sublime Text runs the
+            # shortcut's own binding as usual
+            if session and view == session.practice:
+                session.pressed(operand)
+            return False
+        if key == "sublime_tutor.phase":
+            matches = bool(session) and view == session.practice and session.phase == operand
+            return matches if operator == sublime.OP_EQUAL else not matches
+        return None
+
+    def on_post_text_command(self, view, name, args):
+        if not view.settings().get("sublime_tutor_practice"):
             return
-        program = command_line(sublime.executable_path(), platform)
-        # CREATE_NO_WINDOW keeps a console window from flashing up on Windows
-        subprocess.Popen(
-            [program, "--project", project, readme], cwd=folder,
-            creationflags=subprocess.CREATE_NO_WINDOW if platform == "windows" else 0)
+        session = driver.session_for_view(view)
+        if session and view == session.practice:
+            session.command_ran(name, args)
+
+    def on_modified(self, view):
+        if not view.settings().get("sublime_tutor_practice"):
+            return
+        session = driver.session_for_view(view)
+        if session and view == session.practice:
+            session.modified()
+
+    def on_pre_close_window(self, window):
+        driver.forget(window.id())

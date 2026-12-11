@@ -78,7 +78,7 @@ class Coach:
         self.drill = None
         self.commands = []
         self._load(edits.Buffer([""]), editable=False)
-        self._emit(do="phase", value="home")
+        self._emit(do="phase", value="next")
 
     def open_chapter(self, chapter_id):
         self.chapter = course.chapter(chapter_id)
@@ -141,6 +141,7 @@ class Coach:
         self.drill = drills.generate(self.skill.id, self._seed(), level=self.rep)
         self.rep_done = False
         self.hinted = False
+        self.show_hook = False
         self._load(self.drill.start, self.drill.marks, self.drill.note)
         self._emit(do="phase", value="doing")
 
@@ -367,6 +368,10 @@ class Coach:
             self.home()
         elif s == "home":
             self.resume()
+
+    def _act_hook(self, _):
+        """A memory hook for the step's shortcut: help without giving the keys away."""
+        self.show_hook = True
 
     def _act_hint(self, _):
         self.hinted = True

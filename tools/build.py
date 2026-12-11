@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""Generate tutorial/macos, tutorial/windows and tutorial/linux.
+"""Generate the lessons in tutorial/ and the package's key bindings.
 
-    python3 tools/build.py          write the generated lessons
+    python3 tools/build.py          write the generated files
     python3 tools/build.py --check  fail if they are out of date
 """
 import io
@@ -10,6 +10,7 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
+import keymaps  # noqa: E402
 import tutorial  # noqa: E402
 
 
@@ -29,6 +30,7 @@ def main(argv):
     table = tutorial.load_shortcuts()
     try:
         wanted = tutorial.render_all(table)
+        wanted.update(keymaps.render_all(table))
     except tutorial.TemplateError as error:
         print("error: %s" % error, file=sys.stderr)
         return 2
@@ -58,7 +60,7 @@ def main(argv):
         if problems:
             print("Run: python3 tools/build.py", file=sys.stderr)
             return 1
-        print("Generated lessons are up to date.")
+        print("Generated lessons and key bindings are up to date.")
         return 0
     for path in changed:
         print("wrote %s" % relative(path))

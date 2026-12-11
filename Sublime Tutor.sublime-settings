@@ -1,0 +1,7 @@
+{
+    // How much of the tutor window the coach takes, from 0.3 to 0.6.
+    "coach_width": 0.42,
+
+    // Font size in the practice file. Leave it null to use your own.
+    "practice_font_size": null,
+}

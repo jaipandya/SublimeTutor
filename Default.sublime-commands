@@ -1,7 +1,18 @@
 [
+    { "caption": "Sublime Tutor: Start", "command": "sublime_tutor" },
+    { "caption": "Sublime Tutor: Review", "command": "sublime_tutor_action", "args": { "name": "review" } },
+    { "caption": "Sublime Tutor: Practice", "command": "sublime_tutor_action", "args": { "name": "practice" } },
+    { "caption": "Sublime Tutor: Show the Keys", "command": "sublime_tutor_action", "args": { "name": "hint" } },
+    { "caption": "Sublime Tutor: Reset the Exercise", "command": "sublime_tutor_action", "args": { "name": "reset" } },
+    { "caption": "Sublime Tutor: Skip", "command": "sublime_tutor_action", "args": { "name": "skip" } },
+    { "caption": "Sublime Tutor: Home", "command": "sublime_tutor_action", "args": { "name": "home" } },
     {
-        "caption": "Sublime Tutor: Start",
-        "command": "sublime_tutor"
+        "caption": "Preferences: Sublime Tutor Settings",
+        "command": "edit_settings",
+        "args": {
+            "base_file": "${packages}/Sublime Tutor/Sublime Tutor.sublime-settings",
+            "default": "{\n\t$0\n}\n"
+        }
     },
     {
         "caption": "Preferences: Sublime Tutor Key Bindings",
