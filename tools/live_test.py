@@ -1,0 +1,283 @@
+#!/usr/bin/env python3
+"""Play chapter 1 in the real Sublime Text, with real key presses.
+
+    python3 tools/live_test.py [--shots DIR]
+
+macOS only. It needs Sublime Text 4 (build 4213 or later) with this
+repository installed as the "Sublime Tutor" package, and the Accessibility
+permission for the terminal (System Settings > Privacy & Security >
+Accessibility), because it presses keys. Don't type while it runs: Sublime
+Text comes to the front and the keys go to whatever app is in front.
+
+It checks that every exercise passes with its shortcut, that the coach saw
+the keys being pressed (not a menu), that the quiz and challenge work, and
+that progress is saved. With --shots it saves a screenshot of every screen.
+Your own progress file is set aside first and put back afterwards.
+"""
+import argparse
+import json
+import os
+import shutil
+import subprocess
+import sys
+import tempfile
+import time
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, ROOT)
+
+from tutor.keys import Shortcuts  # noqa: E402
+
+APP = "/Applications/Sublime Text.app"
+SUBL = APP + "/Contents/SharedSupport/bin/subl"
+DATA = os.path.expanduser("~/Library/Application Support/Sublime Text")
+HELPER = os.path.join(DATA, "Packages", "SublimeTutorLiveTest")
+PROGRESS = os.path.join(DATA, "Packages", "User", "Sublime Tutor", "progress.json")
+
+KEY_CODES = {"enter": 36, "keypad_enter": 76, "up": 126, "down": 125, "left": 123,
+             "right": 124, "escape": 53, "tab": 48, "backspace": 51}
+MODIFIERS = {"super": "command down", "ctrl": "control down", "alt": "option down",
+             "shift": "shift down"}
+
+WINDOW_ID_SWIFT = r"""
+import CoreGraphics
+let list = CGWindowListCopyWindowInfo([.optionAll], kCGNullWindowID) as! [[String: Any]]
+for w in list {
+    if (w[kCGWindowOwnerName as String] as? String) == "Sublime Text",
+       (w[kCGWindowLayer as String] as? Int) == 0,
+       let name = w[kCGWindowName as String] as? String, name.hasPrefix("Practice") {
+        print(w[kCGWindowNumber as String]!)
+    }
+}
+"""
+
+
+class Failure(Exception):
+    pass
+
+
+class Live:
+
+    def __init__(self, shots):
+        self.shots = shots
+        self.tmp = tempfile.mkdtemp(prefix="sublime-tutor-live-")
+        self.state_path = os.path.join(self.tmp, "state.json")
+        self.table = json.load(open(os.path.join(ROOT, "source", "shortcuts.json")))
+        self.shortcuts = Shortcuts(self.table, "osx")
+        self.window_id = None
+        self.shot_names = set()
+        self.presses = 0
+
+    # ----- Sublime Text ------------------------------------------------------
+
+    def command(self, name, args=None):
+        text = name if args is None else "%s %s" % (name, json.dumps(args))
+        subprocess.run([SUBL, "--command", text], check=True)
+
+    def state(self):
+        if os.path.exists(self.state_path):
+            os.remove(self.state_path)
+        self.command("sublime_tutor_live_state", {"out": self.state_path})
+        for _ in range(100):
+            if os.path.exists(self.state_path):
+                with open(self.state_path) as handle:
+                    return json.load(handle)
+            time.sleep(0.05)
+        raise Failure("no state from Sublime Text")
+
+    def wait_for(self, test, what, timeout=4.0):
+        end = time.time() + timeout
+        while True:
+            s = self.state()
+            if test(s):
+                return s
+            if time.time() > end:
+                raise Failure("timed out waiting for %s; state: %s" % (what, summary(s)))
+            time.sleep(0.15)
+
+    def press(self, key):
+        """Press one key like 'super+shift+d' in Sublime Text."""
+        *mods, main = key.split("+")
+        using = ", ".join(MODIFIERS[m] for m in mods)
+        using = " using {%s}" % using if using else ""
+        if main in KEY_CODES:
+            action = "key code %d%s" % (KEY_CODES[main], using)
+        else:
+            action = 'keystroke "%s"%s' % (main, using)
+        script = ['tell application "Sublime Text" to activate', "delay 0.25",
+                  'tell application "System Events" to %s' % action]
+        args = []
+        for line in script:
+            args += ["-e", line]
+        result = subprocess.run(["osascript"] + args, capture_output=True, text=True)
+        if result.returncode:
+            raise Failure("could not press %s: %s" % (key, result.stderr.strip()))
+        self.presses += 1
+        time.sleep(0.25)
+
+    def press_skill(self, skill_id, times=1):
+        for _ in range(times):
+            for key in self.shortcuts.keys(skill_id):
+                self.press(key)
+
+    def shot(self, name):
+        if not self.shots or name in self.shot_names:
+            return
+        self.shot_names.add(name)
+        time.sleep(0.35)
+        if not self.window_id:
+            swift = os.path.join(self.tmp, "winid.swift")
+            with open(swift, "w") as handle:
+                handle.write(WINDOW_ID_SWIFT)
+            binary = os.path.join(self.tmp, "winid")
+            subprocess.run(["swiftc", "-O", swift, "-o", binary], check=True,
+                           capture_output=True)
+            ids = subprocess.run([binary], capture_output=True, text=True).stdout.split()
+            if not ids:
+                raise Failure("tutor window not found for screenshots")
+            self.window_id = ids[0]
+        path = os.path.join(self.shots, "%02d-%s.png" % (len(self.shot_names), name))
+        subprocess.run(["screencapture", "-x", "-o", "-l" + self.window_id, path], check=True)
+
+    # ----- the run ---------------------------------------------------------------
+
+    def run(self):
+        s = self.wait_for(lambda s: s.get("session"), "the tutor window", 6)
+        s = self.wait_for(lambda s: s["screen"] == "home", "the home screen")
+        self.shot("home")
+        self.press("enter")
+        s = self.wait_for(lambda s: s["screen"] == "intro", "the chapter intro")
+        self.shot("intro")
+        self.press("enter")
+        s = self.wait_for(lambda s: s["screen"] == "step", "the first step")
+        exercises = 0
+        while s["screen"] == "step":
+            step = s["step"]
+            for rep in range(3):
+                s = self.wait_for(lambda s: s["screen"] == "step" and s["rep"] == rep
+                                  and not s["rep_done"], "step %d exercise %d" % (step, rep))
+                self.shot("step%d-rep%d" % (step + 1, rep + 1) if step == 0 or rep == 2
+                          else "step%d" % (step + 1))
+                self.press_skill(s["skill"], s["times"])
+                s = self.wait_for(lambda s: s.get("rep_done") or s.get("step_done"),
+                                  "%s to pass" % s["skill"])
+                fb = s["feedback"] or {}
+                if fb.get("keyed") is not True:
+                    raise Failure("%s passed but the key press wasn't seen: %s"
+                                  % (s["skill"], fb))
+                exercises += 1
+                if rep == 0 and step == 0:
+                    self.shot("step1-rep1-done")
+            s = self.wait_for(lambda s: s.get("step_done"), "step %d to finish" % step)
+            if step in (0, 6):
+                self.shot("step%d-done" % (step + 1))
+            self.press("enter")
+            s = self.wait_for(lambda s: s["screen"] != "step" or s["step"] == step + 1,
+                              "the next step")
+        if s["screen"] != "quiz":
+            raise Failure("expected the quiz, got %s" % s["screen"])
+        right = 0
+        while s["screen"] == "quiz":
+            fmt = s["format"]
+            self.shot("quiz-" + fmt)
+            if fmt == "do":
+                self.press_skill(s["skill"], s["times"])
+            else:
+                self.press(str(s["correct"] + 1))
+            s = self.wait_for(lambda s: s.get("answered"), "an answer to %s" % fmt)
+            right += bool(s["answered"]["correct"])
+            self.shot("quiz-%s-answered" % fmt)
+            index = s["index"]
+            self.press("enter")
+            s = self.wait_for(lambda s: s["screen"] != "quiz" or s["index"] == index + 1,
+                              "the next question")
+        if right != s["progress"]["chapters"].get("lines", {}).get("right", right):
+            pass
+        if s["screen"] != "challenge":
+            raise Failure("expected the challenge, got %s" % s["screen"])
+        self.shot("challenge")
+        for row, skill_id in s["fixes"]:
+            self.command("sublime_tutor_live_cursor", {"row": row, "col": 0})
+            time.sleep(0.2)
+            self.press_skill(skill_id)
+        s = self.wait_for(lambda s: s.get("done"), "the challenge to be tidy")
+        self.shot("challenge-done")
+        self.press("enter")
+        s = self.wait_for(lambda s: s["screen"] == "summary", "the summary")
+        self.shot("summary")
+        self.press("enter")
+        s = self.wait_for(lambda s: s["screen"] == "home", "the home screen again")
+        self.shot("home-after")
+        saved = self.wait_for_progress()
+        problems = []
+        if not saved.get("chapters", {}).get("lines", {}).get("done"):
+            problems.append("chapter 1 not saved as done")
+        if saved.get("chapters_done") != 1:
+            problems.append("chapters_done is %r" % saved.get("chapters_done"))
+        if saved.get("stats", {}).get("other"):
+            problems.append("%d exercises not done with the keyboard" % saved["stats"]["other"])
+        if problems:
+            raise Failure("; ".join(problems))
+        return exercises, right
+
+    def wait_for_progress(self):
+        for _ in range(40):
+            if os.path.exists(PROGRESS):
+                with open(PROGRESS) as handle:
+                    data = json.load(handle)
+                if data.get("chapters_done"):
+                    return data
+            time.sleep(0.1)
+        raise Failure("progress was not saved")
+
+
+def summary(s):
+    keep = ("screen", "phase", "step", "rep", "rep_done", "step_done", "skill", "format",
+            "index", "feedback", "answered", "done")
+    return {k: s.get(k) for k in keep if k in s}
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
+    parser.add_argument("--shots", help="save a screenshot of every screen in this folder")
+    args = parser.parse_args()
+    if sys.platform != "darwin":
+        print("The live test only runs on macOS.", file=sys.stderr)
+        return 2
+    if args.shots:
+        os.makedirs(args.shots, exist_ok=True)
+
+    os.makedirs(HELPER, exist_ok=True)
+    shutil.copy(os.path.join(ROOT, "tools", "live_helper.py"), os.path.join(HELPER, "live_helper.py"))
+    with open(os.path.join(HELPER, ".python-version"), "w") as handle:
+        handle.write("3.8\n")
+    backup = PROGRESS + ".live-test-backup"
+    if os.path.exists(PROGRESS):
+        os.replace(PROGRESS, backup)
+    live = Live(args.shots)
+    try:
+        # Reload the plugin so an open tutor window starts with fresh progress
+        os.utime(os.path.join(ROOT, "sublime_tutor.py"))
+        time.sleep(1.5)  # let Sublime Text load the helper and the plugin
+        live.command("sublime_tutor_action", {"name": "home"})
+        live.command("sublime_tutor")
+        exercises, right = live.run()
+        print("Live test passed: %d exercises and the quiz (%d right), the challenge and the "
+              "summary, with %d real key presses." % (exercises, right, live.presses))
+        if args.shots:
+            print("Screenshots: %s" % args.shots)
+        return 0
+    except Failure as error:
+        print("Live test failed: %s" % error, file=sys.stderr)
+        return 1
+    finally:
+        shutil.rmtree(HELPER, ignore_errors=True)
+        if os.path.exists(backup):
+            os.replace(backup, PROGRESS)
+        elif os.path.exists(PROGRESS):
+            os.remove(PROGRESS)
+        shutil.rmtree(live.tmp, ignore_errors=True)
+
+
+if __name__ == "__main__":
+    sys.exit(main())

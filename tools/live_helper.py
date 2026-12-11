@@ -1,0 +1,54 @@
+"""Helper commands for tools/live_test.py, installed only while it runs.
+
+It lives in its own package (Packages/SublimeTutorLiveTest), so nothing
+test-only ships with Sublime Tutor.
+"""
+import importlib
+import json
+import os
+
+import sublime
+import sublime_plugin
+
+
+def driver():
+    return importlib.import_module("Sublime Tutor.tutor.driver")
+
+
+def state(window):
+    session = driver().session_for(window)
+    if not session:
+        return {"session": False}
+    c = session.coach
+    out = {"session": True, "screen": c.screen, "phase": session.phase,
+           "feedback": c.feedback, "progress": c.progress}
+    if c.screen == "step":
+        out.update(step=c.step_index, rep=c.rep, rep_done=c.rep_done, step_done=c.step_done,
+                   skill=c.drill.skill, times=c.drill.times)
+    if c.screen in ("warmup", "quiz", "review", "practice") and c.question:
+        q = c.question
+        out.update(index=c.runner["index"], count=len(c.runner["items"]), format=q.format,
+                   skill=q.skill, correct=q.correct, answered=c.answered,
+                   times=q.drill.times if q.drill else 1)
+    if c.screen == "challenge":
+        out.update(fixes=c.challenge["fixes"], done=c.challenge_done, used=c.used)
+    view = session.practice
+    out["text"] = view.substr(sublime.Region(0, view.size()))
+    return out
+
+
+class SublimeTutorLiveStateCommand(sublime_plugin.WindowCommand):
+    def run(self, out):
+        window = next((w for w in sublime.windows() if driver().session_for(w)), self.window)
+        with open(out + ".tmp", "w") as handle:
+            json.dump(state(window), handle, default=str)
+        os.replace(out + ".tmp", out)
+
+
+class SublimeTutorLiveCursorCommand(sublime_plugin.WindowCommand):
+    def run(self, row, col=0):
+        window = next((w for w in sublime.windows() if driver().session_for(w)), self.window)
+        view = driver().session_for(window).practice
+        point = view.text_point(row, col)
+        view.sel().clear()
+        view.sel().add(sublime.Region(point, point))
