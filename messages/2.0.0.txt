@@ -5,7 +5,7 @@ Sublime Tutor has been brought up to date with Sublime Text 4.
 
 - One package for every platform. The tutorial now comes in three editions,
   for macOS, Windows and Linux, and Sublime Tutor opens the one for your
-  computer. Linux users can install it from Package Control again.
+  computer, and it can now be installed on Linux from Package Control too.
 
 - Every shortcut has been checked against the key bindings that ship with
   Sublime Text 4. Shortcuts that changed since Sublime Text 3 are fixed, for
