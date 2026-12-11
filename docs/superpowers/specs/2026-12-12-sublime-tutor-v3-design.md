@@ -1,0 +1,160 @@
+# Sublime Tutor 3: an interactive coach
+
+Status: building chapter 1 on the `v3` branch, for the owner's feedback before
+the other chapters are written.
+
+## Why
+
+Sublime Tutor 2 teaches with static Markdown lessons. You read an exercise,
+do it, and nothing checks whether you did it, or whether you still remember
+the shortcut a week later. Version 3 watches what you do inside Sublime Text,
+reacts to it, and keeps bringing shortcuts back with spaced repetition until
+they stick, the way Rex Tutor does for the Rex terminal.
+
+The owner's priorities, in their words: "the best UX", "user friendly",
+"follow the best practices", "many many quiz questions, cementing the
+understanding of user for every topic, and giving them enough chances to
+practice each shortcut", and "write tests so that nothing goes broken".
+
+## Goals
+
+- A coach panel beside a practice file: it says what to try, notices when
+  you have done it, explains what happened and moves on.
+- Plenty of practice: every shortcut is practised several times while it is
+  taught, with the help fading (shown, then smaller, then from memory).
+- Generated exercises and questions, so practice never runs out: fresh text
+  for every exercise, and questions built from the verified shortcut table.
+- Real spaced repetition (Leitner boxes, as in Rex Tutor): what you miss
+  comes back first; what you know comes back less and less often.
+- Correct by construction: every exercise is checked against what Sublime
+  Text really does, on every platform's shortcuts.
+
+## Non-goals (for now)
+
+- AI-written exercises. Possibly an optional extra later.
+- Sublime Text 3 and early Sublime Text 4 builds. Version 3 needs build 4213
+  or later. Older builds keep getting 2.0.1 from Package Control.
+
+## Anti-goals
+
+- Teaching a wrong shortcut, ever.
+- Getting in the way of the user's own work: no global key bindings, no work
+  on every keystroke outside the tutor, nothing slow on the main thread.
+- A coach that nags: no timers that fail you, no lost progress.
+
+## Decisions
+
+- **Generated, not AI-written** (owner's pick): exercises and questions come
+  from `source/shortcuts.json`, which the tests check against Sublime Text's
+  own keymaps.
+- **Latest Sublime Text only** (owner's call): build 4213 or later.
+- **One branch, chapter 1 first** (owner's call), then feedback.
+- Everything else below is the builder's call.
+
+## How it works
+
+### Layout
+
+`Sublime Tutor: Start` opens a new window with two columns:
+
+- **Practice** (left, about 60%): a scratch file holding the exercise text.
+  The lines to work on are outlined, with a short note at the right edge
+  ("← duplicate this line"). It is a normal editor: every shortcut works.
+- **Coach** (right): an HTML tab showing where you are, what to do, the
+  shortcut as keycaps for your platform, a hint, and feedback. Links in it
+  (Hint, Reset, Skip, Next, answers) are clickable; the same actions are in
+  the command palette.
+
+The coach uses the colour scheme's own colours (`var(--greenish)` and so
+on), so it fits light and dark schemes.
+
+### A chapter
+
+1. **Warm-up**: up to three questions due for review from earlier chapters.
+2. **Steps**: one shortcut each. A short "why", then three reps on fresh
+   text: keys shown big, keys shown small, then from memory with a hint
+   link. Each rep passes when the text is right and the taught command ran.
+   If the text is right but the command didn't run (edited by hand), the
+   coach says so and offers to reset.
+3. **Quiz**: generated questions covering every shortcut in the chapter at
+   least twice, interleaved, in four formats:
+   - *Show me*: do it on fresh text, with no keys shown.
+   - *Which keys*: pick the shortcut for an action, out of four.
+   - *What does it do*: pick the action for a shortcut, out of four.
+   - *Predict*: pick the text you would get after a shortcut, out of four.
+   Choice questions open a quick panel (arrows and Enter) and can also be
+   clicked in the coach.
+4. **Challenge**: turn a block of text into a target using the chapter's
+   shortcuts.
+5. **Summary**: score, what moved up or down, and when it comes back.
+
+The home screen lists chapters, "Review (N due)" and "Practice" (endless
+drills of the shortcuts you have learned, weakest first).
+
+### Noticing what you do
+
+- `on_post_text_command` reports every command (name and args), whatever ran
+  it, for views marked as practice views.
+- Text and selections are checked after each change.
+- **Key observer** (unproven until a real key press confirms it): the
+  package ships per-platform keymaps whose bindings only observe. Each has a
+  `setting.sublime_tutor_practice` context first, so nothing runs outside
+  the practice file, then a custom `sublime_tutor.pressed` context whose
+  query records the key and answers false, so Sublime Text falls through to
+  its own binding. That tells "pressed the shortcut" apart from "used the
+  menu". Until it is proven, it only adds a "with the keyboard" badge; no
+  step depends on it.
+
+### Spaced repetition
+
+Items are (shortcut, format) pairs; each review generates a fresh instance.
+Leitner boxes 1–5, as in Rex Tutor: right moves up a box, wrong goes back to
+box 1, and a confident wrong answer is reviewed first. An item is due when
+enough chapters (1, 2, 4, 8) or days (1, 3, 7, 14) have passed for its box.
+
+### Code layout
+
+- `sublime_tutor.py`: the only plugin file. Commands and event listeners,
+  kept thin. Purges the package's submodules on reload.
+- `tutor/` (pure Python, no `sublime` import, tested in CI):
+  - `keys.py`: shortcut formatting per platform.
+  - `edits.py`: simulators of the taught commands on text and selections.
+  - `drills.py`: exercise generators (seeded), built on `edits.py`.
+  - `questions.py`: question generators with plausible wrong answers.
+  - `leitner.py`: the review schedule.
+  - `course.py`: chapters and their steps (words: why, habit, hints).
+  - `flow.py`: the chapter state machine. Returns effects, never calls
+    Sublime Text.
+  - `render.py`: the coach's HTML.
+  - `store.py`: progress, loaded defensively and saved atomically.
+- `tutor/driver.py`: the only module besides the plugin that imports
+  `sublime`; it performs the flow's effects.
+- Progress lives in `Packages/User/Sublime Tutor/progress.json`; settings in
+  `Sublime Tutor.sublime-settings` with a Package Settings menu entry.
+
+### Tests
+
+- Unit tests for every pure module, run in CI on Linux and macOS.
+- Generator properties over many seeds: every exercise is solvable with its
+  shortcut, starts unsolved, and has exactly one right choice per platform.
+- A whole chapter played through `flow.py` with simulated commands.
+- Resource checks: menus, palette, settings, and that every shipped key
+  binding carries the practice-file context.
+- Spelling of every word the coach shows.
+- A live test (local, not CI): a dev-only command runs every generator's
+  exercise through the real Sublime Text command and compares the result
+  with the simulator; with the Accessibility permission, a second test
+  presses real keys and checks that the coach advances.
+
+## Release
+
+Nothing from `v3` is tagged or merged while Package Control PR #9708 is
+open: tags are global, and the channel serves any tag to Sublime Text 4.
+When 3.0 is ready, the channel entry changes to serve 2.x to builds
+4000–4212 and 3.x to 4213 and later.
+
+## Open after chapter 1
+
+- The owner's feedback on chapter 1.
+- Whether the 2.0 Markdown lessons stay as a reference.
+- Chapters 2 onward.
