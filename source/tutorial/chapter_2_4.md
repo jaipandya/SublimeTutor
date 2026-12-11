@@ -1,24 +1,24 @@
 Delete / Cut a line
 ====================
 
-In the previous chapter you learned how to delete a line from the cursor
-location in forward or backward direction. What if you want to delete the whole
-line? This unit introduces you to a couple of shortcuts that you can use for
-the same purpose.
+In the previous unit you learned how to delete a line from the cursor
+location in the forward or backward direction. What if you want to delete the
+whole line? This unit introduces you to a couple of shortcuts for that.
 
-* Delete a line - `Ctrl + Shift + K`
-* Cut a line - `Cmd + X`
-    If you put the cursor on any line and press `Cmd + X` then it would cut the
-    whole line and put it in the clipboard. You can later paste it using
-    `Cmd + V` as usual.
+* Delete a line - {{key:delete_line}}
+* Cut a line - {{key:cut}}
+
+  When nothing is selected, {{key:cut}} cuts the whole line, including its
+  line break, and puts it in the clipboard. You can later paste it with
+  {{key:paste}} as usual. The line is pasted above the line with the
+  cursor.
 
 
 Exercise 1
 -----------
 
-There are some lines written below, some of them are repeated. You need to make
-sure that all the lines appear only once. Use the command `Ctrl + Shift + K` to
-delete those lines.
+Some of the lines written below are repeated. Make sure that every line
+appears only once. Use {{key:delete_line}} to delete the extra lines.
 
 ```
 
@@ -38,11 +38,11 @@ delete those lines.
 Exercise 2
 -----------
 
-There are six unique lines written below, you need to sort them and make sure
-all their duplicates are deleted. So in the end the remaining list should have
-just 6 items. To do this, use `Cmd + X` to cut a line including its line break,
-`Cmd + V` to paste that line back. Once they are sorted, delete the lines which 
-are not required using `Ctrl + Shift + K`.
+There are six unique lines written below. Sort them and delete all the
+duplicates, so that in the end the list has just 6 items. To move a line,
+put your cursor on it and use {{key:cut}} to cut it including its line
+break, then move to where it belongs and use {{key:paste}} to paste it back.
+Once the lines are sorted, delete the extra lines with {{key:delete_line}}.
 
 ```
 
@@ -62,7 +62,9 @@ are not required using `Ctrl + Shift + K`.
 Revision
 ---------
 
-* Delete to beginning of the line - `Cmd + Delete`
-* Delete to end of the line - `Ctrl + K`
-* Delete word back - `Option + Delete`
-* Delete word forward - `fn + Option + Delete`
+* Delete to beginning of the line - {{key:delete_to_bol}}
+* Delete to end of the line - {{key:delete_to_eol}}
+* Delete word backward - {{key:delete_word_back}}
+* Delete word forward - {{key:delete_word_forward}}
+
+Next unit: `chapter_2_5.md`

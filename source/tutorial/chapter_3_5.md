@@ -1,18 +1,19 @@
 Selecting lines
 ================
 
-If you want to select a line, use the `Cmd + L` shortcut. Pressing it again
-selects next line consecutively.
+To select the line with the cursor, press {{key:expand_to_line}}. Pressing it
+again adds the next line to the selection.
 
-* Shortcut - `Cmd + L`
+* Select line - {{key:expand_to_line}}
 
 
 Exercise
 ---------
 
-In the block given below, select the line with `<==` mark on them. Use the
-shortcut you learned in this unit to do so. Once all four lines are selected,
-use `Cmd + U` to `soft-undo` this. Then repeat the process four times.
+In the block given below, select the four lines marked with `<==`, using the
+shortcut you just learned. Once all four lines are selected, use the soft
+undo shortcut ({{key:soft_undo}}) to step back through the selection. Repeat
+the whole process four times.
 
 ```
 
@@ -21,6 +22,8 @@ use `Cmd + U` to `soft-undo` this. Then repeat the process four times.
 3. Please select this line <==
 4. Please select this line <==
 5. Please select this line <==
-4. This line shouldn't be selected
+6. This line shouldn't be selected
 
 ```
+
+Next unit: `chapter_3_6.md`

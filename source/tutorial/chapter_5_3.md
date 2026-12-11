@@ -1,37 +1,33 @@
 Replace
 ========
 
-Find is incomplete without replace and vice versa.
+Find is incomplete without replace, and vice versa.
 
-There would always be cases when you would want to search for a specific term
-and get it replaced with some other term. In such cases, this shortcut would
-come in handy.
+There will always be cases when you want to search for something and replace
+it with something else. That is where these shortcuts come in handy.
 
-* Replace panel - `Cmd + Option + F`
-* Replace next - `Cmd + Option + E`
-* Replace all - `Ctrl + Option + Return` (Only when replace panel is open)
+* Replace panel - {{key:replace_panel}}
+* Replace next - {{key:replace_next}}
+* Replace all - {{key:replace_all}} (while the Replace panel is open)
 
 
 Exercise
 ---------
 
-You have a long string with 10 underscores below. Use find and replaces panel
-to replace it with an empty string.
+There are three strings of 10 underscores in the block below. Use the Replace
+panel to replace them with nothing.
 
-1. Type `Cmd + Option + F` to open find and replace terminal
-2. In the find field type 10 underscores
-3. Make sure that the replace field is empty
-4. Press `Cmd + Option + E` to replace this string and move to the next one.
-5. Repeat until you replace all three string with empty strings.
-6. Press `Esc` when it is done
-7. Undo everything that you did (`Cmd + Z`)
-8. Type `Cmd + Option + F` to open find and replace terminal
-9. In the find field type 10 underscores
-10. Make sure that the replace field is empty
-11. Now press `Ctrl + Option + Return` to replace all the instances with empty
-    string.
-12. Press `Cmd + Z` multiple times to go back to the original state.
-
+1. Press {{key:replace_panel}} to open the Replace panel.
+2. In the Find field, type 10 underscores.
+3. Make sure that the Replace field is empty.
+4. Press {{key:replace_next}} to replace the next match. The first press may
+   only find the first match; keep pressing until all three are replaced.
+5. Press `Esc` when you are done.
+6. Undo everything that you did with {{key:undo}}.
+7. Press {{key:replace_panel}} again. The underscores are still in the Find
+   field and the Replace field is still empty.
+8. Now press {{key:replace_all}} to replace all the matches at once.
+9. Press {{key:undo}} to go back to the original text.
 
 ```
 
@@ -49,24 +45,30 @@ __________
 Use selection for replace
 --------------------------
 
-In the last unit you learned about a similar command for find (`Cmd + E`)
-which puts the selected term in the find panel for subsequent searches.
+In unit 5.1 you learned {{key:use_selection_for_find}}, which puts the
+selected text into the Find field.
 
-In a similar way, this command puts the selected term in the replace field.
+In a similar way, this shortcut puts the selected text into the Replace
+field.
 
-* Shortcut - `Cmd + Shift + E`
+* Use selection for replace - {{key:use_selection_for_replace}}
 
-Let's try this in practice now.
+Let's try it.
 
 
 Exercise
 ---------
 
-1. In the exercise block above, place your cursor anywhere on the first line
-   that contains a series of `underscore` characters.
-2. Now first press `Cmd + E` so 10 underscores take the place of find term.
-3. Now go to the fourth line which has series of `tilda` characters in it.
-4. Press `Cmd + Shift + E`, this copies the series of tilda characters in the
-   replace field of replace panel.
-5. Now press `Cmd + Option + E` four times, this should replace all three
-   strings with the series of tilda.
+1. In the exercise block above, place your cursor on the first line of
+   underscores.
+2. Press {{key:use_selection_for_find}}, so that the 10 underscores become
+   the text to find.
+3. Now select the whole line of tildes (`~~~~~~~~~~`) on the last line of
+   the block, for example by dragging over it with the mouse.
+4. Press {{key:use_selection_for_replace}}. This puts the tildes into the
+   Replace field.
+5. Press {{key:replace_next}} until all three lines of underscores have been
+   replaced with tildes.
+6. Press {{key:undo}} to go back to the original text.
+
+Next unit: `chapter_5_4.md`

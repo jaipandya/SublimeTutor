@@ -1,18 +1,25 @@
 Expand selection to indentation
 ================================
 
-If you want to select some text which is below the same indentation level as
-this text, then you can use the shortcut given below.
+Sublime Text can select all the lines around the cursor that are indented at
+the same level or deeper. This command has no keyboard shortcut by default in
+Sublime Text 4. Here are two ways to run it:
 
-* Shortcut - `Cmd + Shift + J`
+* From the menu - {{menu:expand_to_indentation}}
+* From the command palette ({{key:command_palette}}) - choose
+  {{palette:expand_to_indentation}}
+
+If you use it often, you can give it a shortcut of your own in your key
+bindings, as described in the last module.
 
 
 Exercise
 ---------
 
-Use the command you learned in this unit to select the region which is indented
-at eighth level, and `unindent` it once (Using shortcut you learned in the
-previous module) to indent it at seventh level.
+Put your cursor on the line starting with `8` below. Use the command you
+learned in this unit to select the lines indented at the eighth level, then
+unindent them once with {{key:unindent}}, which you learned in the previous
+module.
 
 ```
 
@@ -28,3 +35,5 @@ previous module) to indent it at seventh level.
               10 tenth line eighth level
 
 ```
+
+Next unit: `chapter_3_8.md`

@@ -1,21 +1,23 @@
 Insert line before / after
 ===========================
 
-You can directly add a line above or below your cursor position
-and move your cursor directly to that location.
+You can add a new line above or below the line with your cursor, and move
+your cursor straight to it, without first going to the start or end of the
+line.
 
-* Insert line before - `Cmd + Shift + Return`
-* Insert line after - `Cmd + Return`
+* Insert line before - {{key:add_line_before}}
+* Insert line after - {{key:add_line_after}}
 
 
 Exercise
 ---------
 
-1. Place your cursor anywhere on the line marked `<==` in the first block below
-2. Insert a line before and after using the shortcut `Cmd + Shift + Return` and
-   `Cmd + Return` consecutively
-3. Do the same thing with other blocks as well.
-3. Each block should now look as the block below:
+1. Place your cursor anywhere on the line marked `<==` in the first block
+   below.
+2. Insert a line before it with {{key:add_line_before}}, then come back and
+   insert a line after it with {{key:add_line_after}}.
+3. Do the same with the other blocks as well.
+4. Each block should now look like this:
 
 ```
 
@@ -64,5 +66,8 @@ This is last line
 ```
 
 
-Now proceed to next chapter with the familiar `Goto Anything` shortcut. The
-filename is chapter_2_2.md
+Next
+-----
+
+Move on to the next unit with the familiar Goto Anything shortcut,
+{{key:goto_anything}}. The file name is `chapter_2_2.md`.

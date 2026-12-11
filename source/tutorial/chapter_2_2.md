@@ -1,26 +1,31 @@
-Delete word back / forward
-===========================
+Delete word backward / forward
+===============================
 
-* Delete the word backward - `Option + Delete`
+* Delete the word backward - {{key:delete_word_back}}
 
-If the cursor is in the middle of a word, it deletes the word from the cursor
-position to the beginning of this word. If the cursor is placed at the word
-beginning or whitespace, then it deletes the previous word.
+If the cursor is in the middle of a word, this deletes the part of the word
+before the cursor. If the cursor is at the beginning of a word or on
+whitespace, it deletes the previous word.
 
+* Delete the word forward - {{key:delete_word_forward}}
 
-* Delete the word forward - `fn + Option + Delete`
+If the cursor is in the middle of a word, this deletes the part of the word
+after the cursor. If the cursor is at the end of a word or on whitespace, it
+deletes the next word.
+{% if osx %}
 
-If the cursor is in the middle of a word, it deletes the word from the cursor
-position to the end of this word. If the cursor is placed at the word end or
-whitespace, then it deletes the next word.
+On a Mac keyboard without a Forward Delete key, holding Fn turns Delete into
+Forward Delete, which deletes to the right of the cursor. That is why this
+shortcut includes Fn.
+{% endif %}
 
 
 Exercise 1
 -----------
 
-The block given below has some words which are spelled incorrectly. Place your
-cursor inside those words so that you can use the two shortcuts you learned
-to correct those spellings.
+The block below has some words which are spelled incorrectly. Place your
+cursor inside those words, so that you can use the two shortcuts you just
+learned to correct their spelling.
 
 ```
 
@@ -33,9 +38,9 @@ incorrectly. Correct tttthem using deleteee word back / forwardddd shortcutssss.
 Exercise 2
 -----------
 
-The block below has some words that need to be deleted. Move your cursor to the
-end of the word that needs to be deleted and use `Option + Delete` shortcut to
-remove that word.
+The block below has some words that don't belong in the sentence. Move your
+cursor to the end of each of those words and use {{key:delete_word_back}} to
+remove it.
 
 ```
 
@@ -47,9 +52,9 @@ There are a some words fun that don't belong paper in this sentence.
 Revision
 ---------
 
-You studied a couple of shortcuts to insert a line before and after. Place your
-cursor on the line with `<==` below. Use the shortcut to add line before and
-then add a line after.
+In the previous unit you learned how to insert a line before and after. Place
+your cursor on the line with `<==` below. Use the shortcuts to add a line
+before and then a line after it.
 
 ```
 
@@ -59,9 +64,8 @@ This line should have a line's gap with the previous line
 
 ```
 
-* Goto Anywhere - `Cmd + T`
-* Goto Anything - `Cmd + P`
-* Goto Symbol - `Cmd + R`
-* Goto Line number - `Ctrl + G`
+* Goto Anything - {{key:goto_anything}}
+* Goto Symbol - {{key:goto_symbol}}
+* Goto Line - {{key:goto_line}}
 
-Goto next chapter now.
+Now go to the next unit, `chapter_2_3.md`.

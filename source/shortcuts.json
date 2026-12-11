@@ -213,6 +213,14 @@
             "windows": {"keys": ["alt+q"]},
             "linux": {"keys": ["alt+q"]}
         },
+        "indent_selection": {
+            "command": "indent",
+            "keys": ["tab"]
+        },
+        "unindent_selection": {
+            "command": "unindent",
+            "keys": ["shift+tab"]
+        },
         "transpose": {
             "command": "transpose",
             "keys": ["ctrl+t"]
@@ -572,12 +580,6 @@
             "windows": {"keys": ["ctrl+k", "ctrl+z"]},
             "linux": {"keys": ["ctrl+k", "ctrl+z"]}
         },
-        "save": {
-            "command": "save",
-            "osx": {"keys": ["super+s"]},
-            "windows": {"keys": ["ctrl+s"]},
-            "linux": {"keys": ["ctrl+s"]}
-        },
 
         "settings": {
             "command": "edit_settings", "args": {"base_file": "${packages}/Default/Preferences.sublime-settings"},
@@ -631,14 +633,9 @@
         "wrap_paragraph": {"path": ["Edit", "Wrap", "Wrap Paragraph"]},
         "split_view": {"path": ["File", "Split View"]},
         "layout_two_columns": {"path": ["View", "Layout", "Columns: 2"]},
-        "layout_single": {"path": ["View", "Layout", "Single"]},
         "settings": {
             "windows": {"path": ["Preferences", "Settings"]},
             "linux": {"path": ["Preferences", "Settings"]}
-        },
-        "browse_packages": {
-            "windows": {"path": ["Preferences", "Browse Packages…"]},
-            "linux": {"path": ["Preferences", "Browse Packages…"]}
         }
     },
 
@@ -646,7 +643,7 @@
         "sublime_tutor": {"source": "package", "caption": "Sublime Tutor: Start"},
         "expand_to_indentation": {"caption": "Selection: Expand to Indentation"},
         "settings": {"caption": "Preferences: Settings"},
-        "browse_packages": {"caption": "Preferences: Browse Packages"},
+        "key_bindings": {"caption": "Preferences: Key Bindings"},
         "install_package_control": {"caption": "Install Package Control"}
     },
 

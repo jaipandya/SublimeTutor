@@ -1,22 +1,25 @@
 Upper / lower case
 ===================
 
-You can use two handy shortcuts to change the case of any text block in Sublime.
+You can use two handy shortcuts to change the case of any text in Sublime
+Text.
 
-* Lower case - `Cmd + K, Cmd + L`
-* Upper case - `Cmd + K, Cmd + U`
+* Lower case - {{key:lower_case}}
+* Upper case - {{key:upper_case}}
 
-That is, press `Cmd + K` directly followed by `Cmd + L` or `Cmd + U` to change
-the case. In practice, you don't need to pull your finger from the `Cmd` key
-while doing that. So, press `Cmd` with `K` and then lift your finger from `K`
-and press `U` to make an upper case transform.
+That is, press `{{var:primary}} + K` and then `{{var:primary}} + L` or
+`{{var:primary}} + U` to change the case. In practice, you don't need to lift
+your finger from the `{{var:primary}}` key while doing that. Hold
+`{{var:primary}}`, press `K`, then press `U` for an upper case transform.
+
+When nothing is selected, the word under the cursor is changed.
 
 
 Exercise
 ---------
 
-Toggle the case of all the words given below. If the existing case is lower
-then make it upper, if the existing case is upper, then make it lower.
+Toggle the case of all the words given below. If a word is in lower case,
+make it upper case. If it is in upper case, make it lower case.
 
 ```
 
@@ -31,3 +34,5 @@ this
 BLOCK
 
 ```
+
+Next unit: `chapter_2_7.md`

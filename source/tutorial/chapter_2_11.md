@@ -1,32 +1,33 @@
 Indent / Unindent
 ==================
 
-* Indent - `Cmd + ]`
-* Unindent - `Cmd + [`
+* Indent - {{key:indent}}
+* Unindent - {{key:unindent}}
 
-These shortcuts indent / unindent the selected lines. If no line is selected
-then the current line is moved.
+These shortcuts indent or unindent all the selected lines. If nothing is
+selected, the line with the cursor is indented or unindented. In this
+tutorial one level of indentation is two spaces.
 
 
 Exercise
 ---------
 
-There are multiple lines in the block given below. Each line is indented at a
-different level. Use the shortcut learned above so that all the lines start at
-column number 4 (four spaces)
+Each line in the block below is indented to a different level. Use the
+shortcuts you just learned so that every line starts with exactly four
+spaces, which is two levels of indentation.
 
-There are two ways to do it.
+The slow way:
 
-1. Indent every line individually except for 8,9,10.
-2. For 8,9,10 select all three and then use `Cmd + [` five times to indent it at
-   column 4.
+1. Put your cursor on each line in turn and indent or unindent it until it
+   starts with four spaces.
+2. Lines 8, 9 and 10 are at the same level, so you can select all three and
+   press {{key:unindent}} five times to move them together.
 
-Another way would be quicker.
+The quick way:
 
-1. Select the whole block
-2. Now use unindent command (`Cmd + [`) until all statements are indented at
-   first column. Now indent (`Cmd + ]`) twice to move the whole block to
-   column 4.
+1. Select the whole block.
+2. Press {{key:unindent}} until all the lines start in the first column. Then
+   press {{key:indent}} twice to move the whole block two levels in.
 
 ```
 
@@ -42,5 +43,8 @@ Another way would be quicker.
               10 tenth line eighth level
 
 ```
-Tip: If you like another alternative here, you could use `tab` key for indenting
-and `shift` + `tab` unindenting. I leave the choice to you.
+
+Tip: when some text is selected, you can also use {{key:indent_selection}} to indent
+and {{key:unindent_selection}} to unindent. I leave the choice to you.
+
+Next unit: `chapter_2_12.md`

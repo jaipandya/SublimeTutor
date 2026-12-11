@@ -1,95 +1,147 @@
 Other commands
 ===============
 
-There are two other frequently used commands which are specific to Sublime Text
-setting and its Python console.
+This is the last module of the course. By now you should have a good
+understanding of the features of Sublime Text. There are a few more
+frequently used things to know about: the settings, the Python console, the
+command palette and Package Control.
 
 
-Sublime Text Settings
+Sublime Text settings
 ======================
 
-* Shortcut - `Cmd + ,`
+{% if osx %}
+* Settings - {{key:settings}}
+{% else %}
+* Settings - {{menu:settings}}
+{% endif %}
+* From the command palette - {{palette:settings}}
 
-This gives you Sublime Text settings. It is a json file where you can
-override the default Sublime Text settings. `Preferences -> Settings`
+This opens a new window with two settings files side by side. On the left
+are the default settings, with a comment explaining each of them. On the
+right are your own settings, which override the defaults. Both are JSON
+files. Never edit the default settings; copy the line you want to change to
+your own settings instead.
 
 
 Exercise
 ---------
 
-Try this command by typing `Cmd + ,` and add the key value pair given below on
-on the top level:
+Open the settings and add the key value pair given below to your own
+settings, on the right, inside the outer curly braces:
 
 ```json
+
 "spell_check": true
+
 ```
 
-This will enable spell check in this document. Try typing something now, if the
-word is incorrect then it will put a red underline below the word.
+Save the file. This turns on spell checking in every file. Come back here
+and type a misspelled word: it gets a red underline.
+
+Tip: {{key:toggle_spell_check}} turns spell checking on and off for the
+current file only, without changing your settings.
+
+Remove the line again if you don't want spell checking everywhere.
 
 
-Python Console
+Key bindings
+=============
+
+Every shortcut in this tutorial is a key binding, and you can add your own or
+change the existing ones. The command palette entry
+{{palette:key_bindings}} opens your key bindings file next to the default one, just like the
+settings.
+
+For example, unit 3.7 taught you a command without a shortcut. This line,
+added to your key bindings file inside the square brackets, gives it one:
+
+```json
+
+{ "keys": ["ctrl+alt+i"], "command": "expand_selection", "args": {"to": "indentation"} },
+
+```
+
+
+Python console
 ===============
 
-If you want to play around with Sublime Text APIs or want to see the logs
-spit out by running a command, this is where you would want to go.
+If you want to play around with the Sublime Text API, or see the log messages
+of the commands you run, this is where you want to go.
 
-* Shortcut - 'Ctrl + ` (Backticks)'
+* Show the console - {{key:console}}
+
+The backtick key (`` ` ``) is usually just below `Esc`, on the same key as
+the tilde (`~`).
 
 
 Exercise
 ---------
 
-To see all the command that gets executed when you press a shortcut or select
-a menu item, do the following.
+To see the commands that run when you press a shortcut or choose a menu item,
+do the following.
 
-1. Open the Python console - `Ctrl + Backticks`
-2. Type `sublime.log_commands(True)` in the input box and press enter
-3. Now whatever you do, Sublime will spit out the command name in the output
-   box.
-4. When you want to switch this functionality off, type
-   `sublime.log_commands(False)` in the input box and press enter.
+1. Open the Python console with {{key:console}}.
+2. Type `sublime.log_commands(True)` in the input box and press
+   `{{var:enter}}`.
+3. Now, whatever you do, Sublime Text prints the name of the command in the
+   console.
+4. When you want to switch this off, type `sublime.log_commands(False)` in
+   the input box and press `{{var:enter}}`.
+5. Press {{key:console}} again to hide the console.
 
 
-Command Palette
+Command palette
 ================
 
-This is a frequently visited place for all the advanced users of Sublime Text
-You get a list of commands which come baked by default from Sublime HQ, as
-well as commands added by plugins.
+This is a frequently visited place for advanced users of Sublime Text. It
+lists the commands that come with Sublime Text, as well as the commands added
+by packages. Most commands in the menus are here too, so it is a great way to
+find a command when you don't remember its shortcut.
 
-* Shortcut - `Cmd + Shift + P`
+* Command palette - {{key:command_palette}}
 
 
 Exercise
 ---------
 
-If you haven't seen it yet, there is a command entry for Sublime Tutor there.
+If you haven't seen it yet, there is a command for Sublime Tutor there.
 
-1. Press the shortcut for the command palette: `Cmd + Shift + P`
-2. Enter `Sublime Tutor` words in the command palette.
-3. Select the first command you get there.
+1. Press {{key:command_palette}} to open the command palette.
+2. Type `Sublime Tutor`.
+3. Select {{palette:sublime_tutor}}.
 
-You can spend some time gazing through the commands listed there and feel free
-to play with them.
+Spend some time looking through the commands listed there and feel free to
+play with them.
+
+
+Package Control
+================
+
+Package Control is the package manager for Sublime Text. It lets you find and
+install thousands of packages, including Sublime Tutor itself. If you don't
+have it yet, open the command palette and choose
+{{palette:install_package_control}}. After that, the command palette entry
+`Package Control: Install Package` lets you search for packages to install.
 
 
 Conclusion
 ===========
 
-Congratulations! This concludes the course for you. You spent hours with Sublime
-Tutor, learning new features and shortcuts supported by Sublime Text. I hope you
-had a good experience navigating through the course and it would result in an
-increased productivity next time when you use Sublime Text for any work.
+Congratulations! This concludes the course. You spent hours with Sublime
+Tutor, learning new features and shortcuts of Sublime Text. I hope you had a
+good experience going through the course, and that it makes you more
+productive the next time you use Sublime Text.
 
-From here, I would recommend you to practice all the shortcuts as much as
-possible. Take a print-out of a good sublime text cheat sheet and keep it with
-you while working.
+From here, I recommend that you practice all these shortcuts as much as
+possible. Print out a good Sublime Text cheat sheet, or the contents of this
+tutorial (`contents.md`), and keep it with you while working.
 
-Also, Sublime Text Unofficial Documentation is a great resource for learning
-all the features in detail and advanced features.
+To learn about all the features in detail, read the official Sublime Text
+documentation at https://www.sublimetext.com/docs/ and the community
+documentation at https://docs.sublimetext.io/.
 
-If you have queries, suggestions or feedback, please send them to me at my email
-ID: hello@jai.im
+If you have questions, suggestions or feedback, please send them to me at
+hello@jai.im.
 
 I wish you all the best on your journey with Sublime Text.

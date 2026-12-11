@@ -1,12 +1,22 @@
-Search symbol in project
-=========================
+Goto Symbol in Project
+=======================
 
-* Shortcut - `Cmd + Shift + R`
+* Goto Symbol in Project - {{key:goto_symbol_in_project}}
 
-When you open a project in Sublime Text 3, it automatically starts indexing
-symbols defined in it. As a result, when you fire this command, it
-automatically shows you a list of symbols in the project, you can filter the
-symbol of your choice using fuzzy search in this box.
+When you open a folder or a project in Sublime Text, it indexes the symbols
+(classes, functions, methods and so on) defined in its files. When you use
+this command, it lists the symbols of the whole project, and you can filter
+them with fuzzy search, just like with Goto Anything.
 
-You can try this shortcut right now to get the list of symbols in this project.
-(Which should be the code you explored in the first unit only)
+
+Exercise
+---------
+
+1. Press {{key:goto_symbol_in_project}}.
+2. Type `bar` and look at the list: it shows the methods `bar1` and `bar2`
+   from the Ruby file you edited in the first module, along with the file
+   they are in.
+3. Pick `bar2` and press `{{var:enter}}` to jump to it.
+4. Come back to this unit with {{key:goto_anything}}.
+
+Next unit: `chapter_4_2.md`

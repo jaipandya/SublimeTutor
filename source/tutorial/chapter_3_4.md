@@ -1,33 +1,31 @@
-Select word with multiple occurrences
-======================================
+Select a word and its other occurrences
+========================================
 
-* Select word once - `Cmd + D`
-* Select occurrences of this word - Press `Cmd + D` multiple times for each
-  occurrence
+* Select the word under the cursor - {{key:find_under_expand}}
+* Add the next occurrence of the word - press {{key:find_under_expand}} again
 
 If you want to quickly select all the occurrences of a word, this shortcut
-could come in handy. Put the cursor on the word that needs to be selected,
-now press `Cmd + D` as many times as it appears in the document. This puts us
-in multiple cursor mode and we do some editing operations on the selected
-occurrences.
+comes in handy. Put the cursor on the word, then press
+{{key:find_under_expand}} as many times as the word appears in the document.
+Each press adds the next occurrence as another selection, so you can then
+edit all of them at once.
 
 
 Exercise
 ---------
 
-In the block given below, select all the occurrences of the word `phone`
-and change it to `android`.
+In the block given below, change every `phone` to `android`.
 
-1. Place your cursor on the word `phone`.
-2. Press `Cmd + D` as many times as it appears in the list.
-3. Once all of them are selected, delete them and replace with `android`.
+1. Place your cursor on the first `phone`.
+2. Press {{key:find_under_expand}} once for every `phone` in the list.
+3. Once all of them are selected, type `android` to replace them.
 
 ```
 
 phone
 windows
 iOS
-OSX
+macOS
 linux
 ubuntu
 phone
@@ -39,32 +37,42 @@ windows
 ```
 
 
-Quick skip word
-----------------
+Quick skip
+-----------
 
-While you use `Cmd + D` to select multiple occurrences of a word, if there is a
-word that you don't want to select, use `Cmd + K followed by Cmd + D` to skip
-the word under cursor.
+When you use {{key:find_under_expand}} to select occurrences of a word, there
+may be one that you don't want. Press {{key:quick_skip}} to skip it: the
+latest occurrence is unselected and the next one is selected instead.
+
+* Quick skip - {{key:quick_skip}}
+
+How {{key:find_under_expand}} matches depends on how you started:
+
+* If you start with just a cursor in a word, the first press selects that
+  word, and later presses only add whole words. `phone` does not match the
+  `phone` inside `iphone`.
+* If you start with some text already selected, later presses find that text
+  anywhere, so the `phone` inside `iphone` is matched too.
 
 
 Exercise
 ---------
 
-In the block given below, select all the occurrences of the word `phone`
-and change it to `android`.
+In the block given below, change every whole word `phone` to `android`,
+leaving `iphone` alone.
 
-1. Place your cursor on the word `phone`.
-2. Select the word with the mouse so that `phone` is now highlighted.
-3. Press `Cmd + D` as many times as it appears in the list.
-3. When 'phone' in 'iphone' gets selected, skip it using `Cmd + K, Cmd + D`.
-4. Once all of them are selected, delete them and replace with `android`.
+1. Select the first `phone` by dragging over it with the mouse.
+2. Press {{key:find_under_expand}} to add the next occurrence.
+3. When the `phone` inside `iphone` gets selected, skip it with
+   {{key:quick_skip}}.
+4. Repeat until every whole word `phone` is selected, then type `android`.
 
 ```
 
 phone
 windows
 iOS
-OSX
+macOS
 iphone
 linux
 ubuntu
@@ -77,6 +85,8 @@ windows
 
 ```
 
-Pro Tip: To mitigate the need to use the skip shortcut, select the initial
-word using the `Cmd + D` shortcut. This switches the matching from fuzzy
-matching to word boundary matching and so `iphone` will not be matched.
+Now press {{key:undo}} and do it once more, but this time start by putting
+the cursor in the first `phone` without selecting it. Notice that you no
+longer need to skip anything.
+
+Next unit: `chapter_3_5.md`

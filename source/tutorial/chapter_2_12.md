@@ -1,54 +1,55 @@
 Comment / Uncomment
 ====================
 
-Commenting is an important feature of almost every programming language. These
-are the parts of the language that are targeted for a human and the compiler /
-interpreter ignores them. Sublime Text provides a shortcut to mark lines as
-comments.
+Comments are an important feature of almost every programming language. They
+are written for humans, and the compiler or interpreter ignores them. Sublime
+Text provides a shortcut to turn lines into comments and back.
 
-For different programming languages comment construct could be different. e.g.
-for `html` it is `<!-- comment -->` while for JavaScript it is `//` or `/* */`
+Different programming languages write comments in different ways. For example,
+HTML uses `<!-- comment -->`, while JavaScript uses `//` or `/* */`.
 
-* Toggle comments - `Cmd + /`
+* Toggle comment - {{key:toggle_comment}}
 
 
 Exercise
 ---------
 
-In the block given below, some of the lines are wrapped in JavasScript comments
-`//`. Use the toggle comments keyboard shortcut learned above to uncomment
-those lines.
+In the block given below, some of the lines are commented out with the
+JavaScript comment marker `//`. Use the toggle comment shortcut to uncomment
+those lines. Then comment them out again.
 
+```js
 
-```Javascript
-
-function Person(){
+function Person() {
 
   this.age = 0;
   // console.log(this.age);
 
   setInterval(() => {
-  	// console.log(this.age);
+    // console.log(this.age);
     this.age++;
   }, 1000);
 }
 
-var p = new Person();
+const p = new Person();
 
 ```
 
+Sublime Text adds and removes the right comment markers for the language you
+are working in. Inside the block above it uses `//` because the block is
+marked as JavaScript (`js`). Try toggling a comment on a line of normal text
+in this file: it becomes an HTML style comment, because this file is
+Markdown.
 
-Sublime Text would wrap and unwrap given text in comment block depending upon
-the type of file used.
+You can change the language (the syntax) of a file by clicking its name in the
+lower right corner of the Sublime Text window. Another way is through the
+command palette, which you will formally meet in the last module. Press
+{{key:command_palette}} and type `syntax ruby` to select `Set Syntax: Ruby`
+from the list. Toggle a comment on a line and see what happens. When you are
+done, set the syntax back to Markdown in the same way.
 
-Try changing the syntax from `Markdown` to `JavaScript` or `Ruby` by clicking
-clicking at the lower right corner of Sublime Text. Play with this command a
-bit then.
+While programming, the comment shortcut comes in handy when you want to debug
+a section of your program. Comment out the lines of code that you suspect,
+then run the program again. Possibly the clue lies there.
 
-Another way of changing the language is through command palette. (Formal intro
-will follow later in the last module). Press `Ctrl + Shift + P` and type
-`syntax ruby` to select Ruby language from the list of languages.
-
-While writing programs and code, commenting shortcut frequently comes in handy
-when you want to debug a section of the program. Comment out the lines of code
-that you suspect, run the program again, possibly some clue lies there.
+Next unit: `chapter_2_13.md`

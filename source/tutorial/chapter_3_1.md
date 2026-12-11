@@ -1,31 +1,31 @@
 Multiple cursors
-===================
+=================
 
-Sublime Text provides you a way put your cursor in multiple text blocks at the
-same time. Use `Cmd` key with left mouse button and click at multiple places in
-the document to put your cursor at all those places. Now, when you type
-something, the text is appended at all the cursor positions.
+Sublime Text lets you put a cursor in many places at the same time. Hold
+`{{var:primary}}` and click at several places in the document to put a cursor
+at each of them. Now, when you type something, the text appears at every
+cursor.
 
-* Multiple cursors - `Cmd key with left mouse button`
+* Add a cursor - {{mouse:add_cursor}}
+* Go back to a single cursor - `Esc`
 
 
 Exercise
 ---------
 
-In the list given below add an asterisk followed by space (`* `) in the
-beginning of each item. Use `Cmd + click` method for it. Keep `Cmd` key
-pressed and click at the beginning of each list item to place your cursor there.
-When it is done, type `* `
+In the list given below, add an asterisk followed by a space (`* `) at the
+beginning of each item. Hold `{{var:primary}}` and click at the beginning of
+each item to place a cursor there. When that is done, type `* `.
 
 ```
 
 tab
 caps lock
 shift
-control
-command
-option
+escape
 space
+home
+end
 
 ```
 
@@ -33,56 +33,59 @@ space
 Multiple selection
 ===================
 
-Extending the same discussion around `multiple cursor`, you can extend this
-trick to select text at multiple places. Press `Cmd` key and then drag select
-multiple blocks of text in the document. Once you are in multiple selection
-mode, you can also use the usual `Shift + (up|down|left|right)`
-shortcuts to select blocks of text
+You can use the same trick to select text at several places. Hold
+`{{var:primary}}` and drag over several pieces of text in the document. Once
+you have multiple selections, the usual `Shift` + arrow key shortcuts extend
+all of them at once.
+
+* Add a selection - {{mouse:add_selection}}
 
 
 Exercise
 ---------
 
-In the list given below, drag select the items with `<==` marked on them.
-Now delete them and replace with three tildas `~~~`
+In the list given below, hold `{{var:primary}}` and drag over the items
+marked `<==` to select them all. Then type three tildes (`~~~`) to replace
+all of them at once.
 
 ```
 
 tab
 caps lock <==
 shift
-control <==
-command
-option
-space <==
+escape <==
+space
+home
+end <==
 
 ```
 
 
-Transposing with multiple selection
-====================================
+Transposing with multiple selections
+=====================================
 
-In the last chapter, we saw how to transpose letters. Which is quite handy.
-The superpowers of Sublime Text come out in open when you learn to transpose
+In the last module, we saw how to transpose letters, which is quite handy.
+The superpowers of Sublime Text come out in the open when you transpose
 words, or blocks of text. It is like magic!
 
 
 Exercise
 ---------
 
-In the JavaScript block given below, horse and pigeon have been accidentally
-placed away from their blocks. You could use the transpose selections
-shortcut that you just learnt, to fix this problem.
+In the JavaScript block given below, `horse` and `pigeon` have accidentally
+been put in each other's lists. The transpose shortcut you learned in unit
+2.15 can fix this.
 
-Just like what you did in the previous exercise, use `Cmd` key to drag select
-the two words `horse` and `pigeon` first. Once both the words are select and
-you can cursor at the end of both words (affirming multiple selection mode),
-Use the transpose shortcut (`Ctrl + T`) to fix the issue.
-
+Just like in the previous exercise, hold `{{var:primary}}` and select the two
+words `horse` and `pigeon` (double-clicking a word selects it). With both
+words selected, press the transpose shortcut ({{key:transpose}}) to swap
+them.
 
 ```js
 
-let birds = ['parrot', 'owl', 'hummingbird', 'woodpecker', 'horse']
-let animals = ['cat', 'dog', 'lion', 'elephant', 'pigeon']
+let birds = ['parrot', 'owl', 'hummingbird', 'woodpecker', 'horse'];
+let animals = ['cat', 'dog', 'lion', 'elephant', 'pigeon'];
 
 ```
+
+Next unit: `chapter_3_2.md`

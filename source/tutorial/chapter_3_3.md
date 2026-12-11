@@ -1,34 +1,37 @@
-Split block of text selection into multiple lines
-==================================================
+Split a selection into lines
+=============================
 
-If you need a cursor on each line in a region, then Sublime Text provides one
-more way of doing it. Drag select a region of text, then press `Cmd + Shift + L`
-This splits it into one selection per line.
+If you need a cursor on each line of a region, there is one more way to get
+it. Select a region of text, then press {{key:split_into_lines}}. This splits
+it into one selection per line.
 
-Let's try this in practice by following the same exercise from the previous
-units.
+* Split into lines - {{key:split_into_lines}}
+
+Let's try this with the same exercise as in the previous units.
 
 
 Exercise
 ---------
 
-In the list given below add an asterisk followed by space (`* `) at the
+In the list given below, add an asterisk followed by a space (`* `) at the
 beginning of each item.
 
-1. Drag select the whole block (from first item to the last one)
-2. Press `Cmd + Shift + L`, this splits the selections into multiple lines.
-3. Press left arrow key to move the cursor to the beginning of the line.
-4. Now type `* ` (asterisk followed by space) to complete the exercise.
-
+1. Select the whole list, from the start of `tab` to the end of `end`.
+2. Press {{key:split_into_lines}} to split the selection into lines.
+3. Press the `Left` arrow key to move every cursor to the beginning of its
+   line.
+4. Type `* ` (asterisk followed by space) to complete the exercise.
 
 ```
 
 tab
 caps lock
 shift
-control
-command
-option
+escape
 space
+home
+end
 
 ```
+
+Next unit: `chapter_3_4.md`

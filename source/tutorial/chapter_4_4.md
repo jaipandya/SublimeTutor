@@ -1,25 +1,25 @@
-Goto matching bracket
-======================
+Go to the matching bracket
+===========================
 
-This one is super useful while writing code. When your cursor is at one
-bracket position and you want to move to other matching bracket, use this
-shortcut
+This one is super useful while writing code. When your cursor is next to a
+bracket and you want to move to the matching bracket, use this shortcut.
 
-* Shortcut - `Ctrl + M`
+* Go to the matching bracket - {{key:goto_matching_bracket}}
 
 
 Exercise
 ---------
 
-This can be best described using some code block with brackets.
+This is best shown with a block of code with brackets.
 
-1. Put your cursor at the opening curly brace position
-2. Use `Ctrl + M` to move to the matching curly brace position
-3. Do the same with the other such pair
+1. Put your cursor just after the first opening curly brace `{`.
+2. Use {{key:goto_matching_bracket}} to move to the matching closing brace.
+3. Press it again to jump back.
+4. Do the same with the other pair of curly braces.
 
 ```js
 
-function person(firstName, lastName, age, eyeColor) {
+function Person(firstName, lastName, age, eyeColor) {
     this.firstName = firstName;
     this.lastName = lastName;
     this.age = age;
@@ -30,3 +30,5 @@ function person(firstName, lastName, age, eyeColor) {
 }
 
 ```
+
+Next unit: `chapter_4_5.md`

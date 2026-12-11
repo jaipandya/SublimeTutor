@@ -1,28 +1,52 @@
 Find in project
 ================
 
-If I had an option to keep only two shortcuts in Sublime Text, then I would
-opt for `Goto anything` and `Find in project`. That is just to give you an
-idea, how frequently you are going to use this shortcut.
+If I could keep only two shortcuts in Sublime Text, I would keep Goto Anything
+and Find in Files. That gives you an idea of how often you are going to use
+this one.
 
-This is equivalent to `grep` command of the shell world.
+It is the equivalent of the `grep` command in the shell world.
 
-* Shortcut - `Cmd + Shift + F`
+* Find in Files - {{key:find_in_files}}
+* Go to the next result - {{key:next_result}}
+* Go to the previous result - {{key:prev_result}}
 
-Let us search for some terms project wide and come back to this chapter then.
+Let us search for something across the project and then come back to this
+unit.
 
 
 Exercise
 ---------
 
-1. Press `Cmd + Shift + F` to open `Find in project` panel.
-2. In the `Find` field type `class Foo` and press Return.
-   (Quick tip here: `Cmd + E` and `Cmd + Shift + E` for add select to find /
-   replace shortcuts work here as well)
-3. You get a list of matched terms in a new tab. If found, the search term
-   will be highlighted. Double clicking on a line with highlighted search term
-   will automatically open the file and take us to the corresponding line
-   number.
-4. Try this with 4-5 different search terms and make yourself comfortable with
-   this command.
-5. When you are done playing around with this, move to next module.
+1. Press {{key:find_in_files}} to open the Find in Files panel.
+2. In the Find field, type `class Foo`. The Where field says where to look;
+   for this exercise you can leave it as it is, or type `<project>` to search
+   all the files of the tutorial.
+3. Press `{{var:enter}}`. The results appear in a new tab called Find
+   Results, or in a panel at the bottom, depending on the options you have
+   chosen in the panel. Each result shows the file name and the matching
+   lines, with the search term highlighted.
+4. Double-click a result line to open the file at that line. You can also use
+   {{key:next_result}} and {{key:prev_result}} to step through the results
+   one by one.
+5. Try this with 4 or 5 different search terms and make yourself comfortable
+   with this command. The use selection shortcuts,
+   {{key:use_selection_for_find}} and {{key:use_selection_for_replace}}, work
+   here as well.
+
+
+Shortcuts you learned in this module
+-------------------------------------
+
+* Find - {{key:find}}
+* Find next / previous - {{key:find_next}} / {{key:find_prev}}
+* Use selection for find - {{key:use_selection_for_find}}
+* Incremental find - {{key:incremental_find}}
+* Replace - {{key:replace_panel}}
+* Replace next - {{key:replace_next}}
+* Use selection for replace - {{key:use_selection_for_replace}}
+* Quick find - {{key:quick_find}}
+* Quick find all - {{key:quick_find_all}}
+* Find in Files - {{key:find_in_files}}
+
+When you are done playing around, move to the next module: `chapter_6.md`

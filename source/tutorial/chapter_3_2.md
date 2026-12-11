@@ -1,40 +1,53 @@
-Column Selection
+Column selection
 =================
 
-If you want to have multiple cursors in a column, then `Cmd + click`
-could become cumbersome pretty soon. For this, there is a more convenient
-method that Sublime Text provides.
+If you want a cursor on each line of a column, clicking every line with
+{{mouse:add_cursor}} soon becomes cumbersome. Sublime Text has more
+convenient ways to do it.
 
-* Column selection using mouse - `Option + click and drag`
-* Keyboard shortcut - `Ctrl + Shift + up|down`
+* Column selection with the mouse - {{mouse:column_select}}
+  (or {{mouse:column_select_alt}})
+* Add the line above to the selection - {{key:column_select_up}}
+* Add the line below to the selection - {{key:column_select_down}}
+{% if osx %}
 
-On the current version of Mac OSX, this keyboard shortcut is already bound to
-mission control. In my case, I don't use mission control a lot, so I have
-switched the key bindings for mission control off. If you also want to do the
-same, go to `Preferences -> Keyboard -> Shortcuts -> Mission Control` and
-uncheck `Mission Control` shortcut. Alternatively, you could also change the
-key-binding for column selection in Sublime Text to something else.
+macOS uses Control with the Up and Down arrow keys for Mission Control. If the
+keyboard shortcuts above don't work for you, go to System Settings >
+Keyboard > Keyboard Shortcuts > Mission Control and turn off or change the
+conflicting shortcuts. Alternatively, you can change the key bindings for
+column selection in Sublime Text.
+{% elif linux %}
+
+Some desktop environments use these keys for their own shortcuts. If they
+don't work for you, check your desktop's keyboard settings, or change the key
+bindings for column selection in Sublime Text.
+{% endif %}
 
 
 Exercise
 ---------
 
-Following on from the exercise in unit 1, do the same thing again but this
-time using column selection keyboard shortcut. In the list given below add an
-asterisk followed by space (`* `) in the beginning of each item. Put your
-cursor at the beginning of the word `tab`. Then press `Ctrl + Shift + down`.
-This will put you into column selection mode, and keep selecting more rows on
-column 1 as you keep pressing the `down` arrow key. Once the first column of
-every item is selected, start typing `* ` (asterisk followed by space).
+Following on from the exercise in unit 3.1, do the same thing again, but this
+time with the column selection keyboard shortcut. In the list given below,
+add an asterisk followed by a space (`* `) at the beginning of each item.
+
+1. Put your cursor at the beginning of the word `tab`.
+2. Press {{key:column_select_down}} once for every item below it, until
+   there is a cursor at the beginning of every line, down to `end`.
+3. Type `* ` (asterisk followed by space).
 
 ```
 
 tab
 caps lock
 shift
-control
-command
-option
+escape
 space
+home
+end
 
 ```
+
+Now press {{key:undo}} and try the same with the mouse.
+
+Next unit: `chapter_3_3.md`

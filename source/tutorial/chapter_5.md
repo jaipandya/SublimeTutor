@@ -1,8 +1,10 @@
 Find / Replace
 ===============
 
-Sublime Text provides you multiple ways to find a text block. Depending upon
-the situation / condition one or the other method could be used. You can
-consider them as different find modes with slightly different UI flavor.
+Sublime Text gives you several ways to find text. Depending on the situation,
+one or the other may be the best fit. You can think of them as different find
+modes, each with a slightly different flavor.
 
-In this module, we'll be learning about all of these methods.
+In this module, we'll learn about all of them.
+
+Let's start with the first unit, `chapter_5_1.md`.

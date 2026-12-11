@@ -1,31 +1,39 @@
-Code folding / unfolding
-=========================
+Code folding
+=============
 
-When you are working with nested code structures, you can see a folded view
-of your code to get a larger picture.
+When you are working with nested code, you can fold (hide) parts of it to get
+the bigger picture.
 
-* Fold one level - `Cmd + Option + [`
-* Unfold code one level - `Cmd + Option + ]`
+* Fold - {{key:fold}}
+* Unfold - {{key:unfold}}
+* Fold everything at the first level - {{key:fold_all}}
+* Unfold everything - {{key:unfold_all}}
+
+You can also click the small arrows in the gutter, next to the line numbers,
+to fold and unfold a block.
 
 
 Exercise
 ---------
 
-Let's try this with the following HTML code structure.
+Let's try this with the following HTML.
 
-1. Put your cursor inside the `p` text somewhere.
-2. Use the `Fold one level` shortcut `Cmd + Option + [`
-3. While `Cmd` and `Option` keys are depressed, press `[` key multiple times
-   so that whole code structure is completely folded.
-4. Now use the shortcut for unfolding code `Cmd + Option + ]` until full code
-   is visible.
+1. Put your cursor on the line with `<p>`.
+2. Press the fold shortcut ({{key:fold}}). The lines of the block around your
+   cursor are folded into a single line.
+3. Press the unfold shortcut ({{key:unfold}}) to show them again.
+4. Put your cursor on other lines, fold and unfold them, and see which part
+   of the code gets folded.
+5. Select the lines from `<head>` down to `</head>` and press
+   {{key:fold}}. When some text is selected, exactly that text is folded.
+6. Finally, press {{key:unfold_all}} to unfold everything.
 
 ```html
 
 <!DOCTYPE html>
 <html>
   <head>
-  <title>Title</title>
+    <title>Title</title>
   </head>
   <body>
     <div>
@@ -36,3 +44,5 @@ Let's try this with the following HTML code structure.
 </html>
 
 ```
+
+Next unit: `chapter_4_7.md`

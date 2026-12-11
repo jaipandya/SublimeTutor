@@ -1,0 +1,46 @@
+Sorting lines
+=============
+
+You have made lovely progress so far. You have sorted a block of text twice, in
+units 2.4 and 2.8, and the second time took less time than the first. What if I
+told you that you can sort lines in Sublime Text with just one keystroke?
+
+* Sort lines - `F9`
+* Sort lines, case sensitive - `Ctrl + F9`
+
+Unlike most text transformation commands, this one uses a function key.
+
+The sort command sorts the selected lines. Sorted lines that are identical end
+up next to each other, which makes duplicates easy to spot. Sublime Text can
+remove them for you as well: `Edit > Permute Lines > Unique` keeps only the
+first of each set of identical lines.
+
+
+Exercise
+--------
+
+Let's do the same exercise one more time, now with these new tools.
+
+1. Select the six numbered lines of the block below, from
+   `6. This is line number six` down to the last
+   `3. This is line number three`. Use `F9` to sort them.
+2. Now delete the duplicate lines using the delete line shortcut you learned in
+   unit 2.4, `Ctrl + Shift + K`.
+3. Undo the deletions with `Ctrl + Z`, keep the lines selected, and try
+   `Edit > Permute Lines > Unique` instead.
+
+```
+
+6. This is line number six
+1. This is line number one
+6. This is line number six
+5. This is line number five
+4. This is line number four
+3. This is line number three
+2. This is line number two
+2. This is line number two
+3. This is line number three
+
+```
+
+Next unit: `chapter_2_10.md`

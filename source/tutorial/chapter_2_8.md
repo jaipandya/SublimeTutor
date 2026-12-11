@@ -1,24 +1,24 @@
-Bubble the line up / down
-==========================
+Move a line up / down
+======================
 
-If you remember from chapter 2.4 exercise 2, in order to sort the lines you
-had to cut the lines first and then paste the line back. If all you wanted 
-to do was to move the complete line above or below, you could use this 
-handy shortcut that Sublime Text provides.
+If you remember exercise 2 from unit 2.4, you had to cut lines and paste them
+back in order to sort them. If all you want is to move the complete line up
+or down, there is a handy shortcut for that.
 
-* Bubble the line up - `Ctrl + Cmd + up`
-* Bubble the line down - `Ctrl + Cmd + down`
+* Move the line up - {{key:swap_line_up}}
+* Move the line down - {{key:swap_line_down}}
+
+If several lines are selected, all of them move together.
 
 
 Exercise
 ---------
 
-Let's do the same exercise again using these shortcuts now.
+Let's do the same exercise again using these shortcuts.
 
-1. First sort the block given below using the newly learned shortcut
-   in this unit (`Ctrl + Cmd + up`, `Ctrl + Cmd + down`)
-2. Now delete the lines using the shortcut to delete line you learned in unit 4
-   of this module. Let's see if you still remember that or not?
+1. First sort the block given below using the new shortcuts from this unit.
+2. Now delete the duplicate lines using the shortcut you learned in unit 2.4.
+   Let's see if you still remember it!
 
 ```
 
@@ -38,8 +38,8 @@ Let's do the same exercise again using these shortcuts now.
 Revision
 ---------
 
-Toggle the case of all the words given below. If the existing case is lower
-then make it upper, if the existing case is upper, then make it lower.
+Toggle the case of all the words given below. If a word is in lower case,
+make it upper case. If it is in upper case, make it lower case.
 
 ```
 
@@ -54,3 +54,5 @@ this
 BLOCK
 
 ```
+
+Next unit: `chapter_2_9.md`

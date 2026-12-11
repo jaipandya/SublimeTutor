@@ -1,19 +1,18 @@
 Duplicating lines
 ==================
 
-* Duplicate a line - `Cmd + Shift + D`
+* Duplicate a line - {{key:duplicate_line}}
 
-Put a cursor anywhere on a line and use this shortcut to create a duplicate
-copy of the line. If something is selected, then instead of the line, selection
-is copied over.
+Put the cursor anywhere on a line and use this shortcut to create a copy of
+the line below it. If some text is selected, the selection is duplicated
+instead of the whole line.
 
 
 Exercise
 ---------
 
-In the block given below, place your cursor on first sentence in the block and
-then use the shortcut to duplicate that line. Do it for all the lines in the
-block.
+In the block given below, place your cursor on the first line and use the
+shortcut to duplicate it. Do it for all the lines in the block.
 
 ```
 
@@ -28,3 +27,5 @@ block.
 5. The previous line lied it seems
 
 ```
+
+Next unit: `chapter_2_11.md`

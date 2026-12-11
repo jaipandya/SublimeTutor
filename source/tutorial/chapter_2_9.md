@@ -1,26 +1,39 @@
 Sorting lines
 ==============
 
-You have shown lovely progress till now. You have sorted a block of text
-two times in unit 4 and then 8. Second time, it took less time time than
-the first one. What if I tell you that you can sort lines in Sublime Text
-with just one keystroke?
+You have made lovely progress so far. You have sorted a block of text twice,
+in units 2.4 and 2.8, and the second time took less time than the first.
+What if I told you that you can sort lines in Sublime Text with just one
+keystroke?
 
-`F5` to the rescue.
+* Sort lines - {{key:sort_lines}}
+* Sort lines, case sensitive - {{key:sort_lines_case_sensitive}}
 
-Unlike other text transformation commands, this one uses function keys to
-do the magic. To remember, correlate `5` with the shape of `S` in `S`orting.
+Unlike most text transformation commands, this one uses a function key.
+{% if osx %}
+To remember it, think of the 5 as the S in Sorting, since the two look
+alike. On a
+laptop keyboard you may need to hold the Fn key as well.
+{% endif %}
+
+The sort command sorts the selected lines. Sorted lines that are identical end
+up next to each other, which makes duplicates easy to spot. Sublime Text can
+remove them for you as well: {{menu:permute_unique}} keeps only the first of
+each set of identical lines.
 
 
 Exercise
 ---------
 
-Let's do the same exercise again using this shortcut now.
+Let's do the same exercise one more time, now with these new tools.
 
-1. First, drag select the block. Use `F5` directly to sort all these lines.
-   (which is `fn + F5` on Macbook keyboard)
-2. Now delete the lines using `delete line` shortcut you learned in unit 4 of
-   this module.
+1. Select the six numbered lines of the block below, from `6. This is line
+   number six` down to the last `3. This is line number three`. Use
+   {{key:sort_lines}} to sort them.
+2. Now delete the duplicate lines using the delete line shortcut you learned
+   in unit 2.4, {{key:delete_line}}.
+3. Undo the deletions with {{key:undo}}, keep the lines selected, and try
+   {{menu:permute_unique}} instead.
 
 ```
 
@@ -35,3 +48,5 @@ Let's do the same exercise again using this shortcut now.
 3. This is line number three
 
 ```
+
+Next unit: `chapter_2_10.md`

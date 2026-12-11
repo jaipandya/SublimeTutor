@@ -1,49 +1,50 @@
 Incremental find
 =================
 
-I would rather skip this chapter as I personally believe it only adds to
-confusion and the `Find...` panel can be better used in place of this. But
-I'm covering this here only to make sure that you don't get confused between
-the two.
+I'd rather skip this unit, as I personally believe the incremental find mode
+only adds confusion, and the Find panel does the same job well. I'm covering
+it here only to make sure that you don't confuse the two.
 
 Let's learn the shortcuts first:
 
-* incremental find - `Cmd + I` (pressing the first time, opens the find panel)
-* Incremental find - `Cmd + I` (pressing again would find next)
-* Incremental find previous - `Cmd + Shift + I`
-* Incremental find all - `Option + Return` (when the find panel is open)
+* Incremental find - {{key:incremental_find}}
+* Incremental find, searching backward - {{key:incremental_find_reverse}}
 
-These commands work exactly as `Find...` except for just one difference. When
-we find something using `incremental find`, pressing Return directly
-takes us to the screen where this word is selected while in the case of
-regular find `Esc` key plays that role.
+While the incremental find panel is open:
 
-I'm not recommending to practice it. Though, if you wish you have the
-following exercise.
+* Select the match and close the panel - {{key:incremental_find_accept}}
+* Select all matches and close the panel - {{key:incremental_find_all}}
+
+Incremental find looks just like the Find panel, but it behaves differently.
+It moves to the first match while you type, and pressing `{{var:enter}}`
+selects that match and closes the panel, ready for you to keep editing. In
+the regular Find panel, `{{var:enter}}` moves to the next match and the panel
+stays open until you press `Esc`.
+
+I don't recommend practicing it much. Still, if you wish, here is an
+exercise.
 
 
 Exercise
 ---------
 
-1. Press `Cmd + I` to open the incremental find panel
-2. Search for the term `phone` in this document
-3. Press Return to exit the incremental find. If found, the search
-   term will be preselected in the document.
-4. Press `Cmd + I` and type `phone` again.
-3. Cycle through all the occurrences using `Cmd + I`, press this multiple times
-   until you get comfortable with this command.
-4. Cycle in the opposite order using `Cmd + Shift + I`, press this multiple
-   times until you get comfortable with this command.
-5. Now press `Option + Return` to find all the instances of `phone` and enter
-   `multiple selection` mode described in earlier module.
-6. Press `Esc` to exit the multiple selection mode.
+1. Press {{key:incremental_find}} to open the incremental find panel.
+2. Type `phone`. The first match after the cursor is highlighted as you
+   type.
+3. Press `{{var:enter}}`. The panel closes, and the match is selected in the
+   document.
+4. Press {{key:find_next}} a few times to move to the next matches, and
+   {{key:find_prev}} to go back.
+5. Press {{key:incremental_find}} again, type `phone` and press
+   {{key:incremental_find_all}} to select all the matches.
+6. Press `Esc` to go back to a single selection.
 
 ```
 
 phone
 windows
 iOS
-OSX
+macOS
 linux
 ubuntu
 phone
@@ -54,7 +55,9 @@ windows
 
 ```
 
-p.s. I have opinioins on the usage of this shortcut, you would have noticed.
-I would rather suggest you use the regular `Find...` that you learned in the
-previous chapter. `Cmd + E` and `Cmd + G` could be some of the most
-frequently used shortcuts on my keyboard.
+P.S. You will have noticed that I have opinions about this one. I'd rather
+suggest you use the regular Find panel from the previous unit.
+{{key:use_selection_for_find}} and {{key:find_next}} may well be among the
+most frequently used shortcuts on your keyboard.
+
+Next unit: `chapter_5_3.md`

@@ -1,26 +1,27 @@
 Closing an HTML tag
 ====================
 
-As this shortcut is specific to HTML tags. if you don't write HTML regularly
-you can probably skip this unit.
+This shortcut is specific to HTML and XML tags. If you don't write HTML
+regularly, you can skip this unit.
 
-* Close an HTML tag - `Cmd + Option + .`
+* Close the current HTML tag - {{key:close_tag}}
 
-This shortcut comes in handy when creating new HTML elements. Most of the
-HTML elements have a opening and closing tag. Using this shortcut, once an
-open tag is created, in the same scope next if this shortcut is used, it inserts
-corresponding closing tag at the cursor position.
+This shortcut comes in handy when writing HTML. Most HTML elements have an
+opening and a closing tag. When an element is still open, this shortcut
+inserts the matching closing tag at the cursor position.
+
+Sublime Text 4 also closes tags while you type: in an HTML file, typing `</`
+completes the closing tag for you.
 
 
 Exercise
 ---------
 
 1. In the block given below, some tags are intentionally left open.
-2. For all `<li>` tags, go the the end of the line containing `<li>` tag and
-   use the shortcut `Cmd + Option + .` to insert the closing `</li>` tag at
-   cursor position.
-3. For <div> tag, move to next empty line after `</ul>` element and press
-   `Cmd + Option + .` to generate </div> at that position.
+2. For every `<li>` tag, go to the end of its line and press
+   {{key:close_tag}} to insert the closing `</li>` tag at the cursor.
+3. For the `<div>` tag, move to the empty line after the `</ul>` tag and
+   press {{key:close_tag}} to insert `</div>` there.
 
 ```html
 
@@ -32,3 +33,5 @@ Exercise
 </ul>
 
 ```
+
+Next unit: `chapter_2_14.md`

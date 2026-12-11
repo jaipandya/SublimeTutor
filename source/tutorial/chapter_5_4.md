@@ -1,31 +1,29 @@
 Quick find
 ===========
 
-What if you don't want to open the search panel up but want to search for the
-currently selected term in the document with just one keystroke. These cases
-happen to be quite common in software development. This command does exactly
-that.
+What if you want to find the next occurrence of the selected text with just
+one keystroke, without opening the Find panel? This happens all the time in
+software development, and quick find does exactly that.
 
-* Shortcut - `Cmd + Option + G`
+* Quick find - {{key:quick_find}}
 
-Select a term or put your cursor on a word and press `Cmd + Option + G` to find
-other occurrences of it in the document.
+Select some text, or put your cursor on a word, and press {{key:quick_find}}
+to move to its next occurrence in the document.
 
 
 Exercise
 ---------
 
-1. In the list given below, put your cursor on the term `phone` and then use
-   the shortcut `Cmd + Option + G` to cycle through all other occurrences of
-   this word.
-2. Do the same with all other terms (windows, iOS, OSX...) in the list.
+1. In the list given below, put your cursor on the word `phone`, then use
+   {{key:quick_find}} to cycle through all of its occurrences.
+2. Do the same with the other words in the list (windows, iOS, macOS...).
 
 ```
 
 phone
 windows
 iOS
-OSX
+macOS
 linux
 ubuntu
 phone
@@ -40,36 +38,37 @@ windows
 Quick find previous
 ====================
 
-While quick find command executes in top to bottom order, quick find previous
-command does exactly the same thing but in the opposite order.
+Quick find moves from top to bottom. Quick find previous does the same thing
+in the opposite direction.
 
-* Shortcut - `Cmd + Option + Shift + G`
+* Quick find previous - {{key:quick_find_prev}}
 
 
 Exercise
 ---------
 
-1. In the list given above, use the quick find previous shortcut
-   (`Cmd + Option + Shift + G`) to cycle through other occurrences of a term in
-   the opposite order.
-2. Do this for each term.
+1. In the list given above, use {{key:quick_find_prev}} to cycle through the
+   occurrences of a word in the opposite order.
+2. Do this for each word.
 
 
 Quick find all
-====================
+===============
 
-The above two commands are good for cycle through all the occurrences one by
-by one. What if you want all commands selected (multiple cursor mode) for the
-selected search term?
+The two commands above are good for cycling through the occurrences one by
+one. What if you want all the occurrences selected at once, with a cursor in
+each of them?
 
-Quick find all command will help us achieve that.
+Quick find all does exactly that.
 
-* Shortcut - `Cmd + Ctrl + G`
+* Quick find all - {{key:quick_find_all}}
 
 
 Exercise
 ---------
 
-1. In the list given above, use the quick find all shortcut (`Cmd + Ctrl + G`)
-   to select all occurrences of a search term at the same time
-2. Do this for each term.
+1. In the list given above, put your cursor on a word and use
+   {{key:quick_find_all}} to select all of its occurrences at the same time.
+2. Do this for each word.
+
+Next unit: `chapter_5_5.md`
