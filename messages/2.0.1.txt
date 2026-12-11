@@ -1,0 +1,18 @@
+Sublime Tutor 2.0.1
+===================
+
+Sublime Tutor no longer sets the Ctrl + Alt + K shortcut (Ctrl + Option + K
+on macOS) for you. Package Control asks packages not to add shortcuts that
+work everywhere in the editor, so that they never take keys you use for
+something else.
+
+To start Sublime Tutor:
+
+- Open the command palette with Cmd + Shift + P on macOS (Ctrl + Shift + P on
+  Windows and Linux), type "tutor" and pick "Sublime Tutor: Start".
+
+- Or use the Help menu: Help > Sublime Tutor.
+
+To keep the shortcut, pick "Preferences: Sublime Tutor Key Bindings" in the
+command palette. It shows an example binding next to your own key bindings:
+copy it into your file, inside the square brackets, and save.
