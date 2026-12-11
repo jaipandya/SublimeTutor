@@ -70,18 +70,20 @@ Releasing
 1. Add a release note in `messages/` and list it in `messages.json`.
 2. Tag the release with a plain version number, such as `2.0.0`.
 
-Releases up to 1.0.8 were tagged `osx-1.0.8` and `win-1.0.8` and target
-Sublime Text 3. Version 2.0.0 and later are written for Sublime Text 4, so
-the Package Control channel entry should keep serving the old tags to
-Sublime Text 3 and the new tags to Sublime Text 4:
+Releases up to 1.0.8 used platform prefixes, such as `osx-1.0.8` and
+`win-1.0.8`, and target Sublime Text 3. Version 2.0.0 and later are written
+for Sublime Text 4, so the Package Control channel entry should keep its
+existing releases for Sublime Text 3 only, and serve the new tags to
+Sublime Text 4:
 
 ```json
 "releases": [
     {"sublime_text": "3000 - 3999", "platforms": "osx", "tags": "osx-"},
     {"sublime_text": "3065 - 3999", "platforms": "windows", "tags": "win-"},
+    {"sublime_text": "3000 - 3999", "platforms": "linux", "tags": "linux-"},
     {"sublime_text": ">=4000", "tags": true}
 ]
 ```
 
-Don't add `osx-` or `win-` tags to new releases, or Sublime Text 3 users
+Don't add platform-prefixed tags to new releases, or Sublime Text 3 users
 would be offered lessons written for Sublime Text 4.
