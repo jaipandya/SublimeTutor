@@ -158,3 +158,68 @@ When 3.0 is ready, the channel entry changes to serve 2.x to builds
 - The owner's feedback on chapter 1.
 - Whether the 2.0 Markdown lessons stay as a reference.
 - Chapters 2 onward.
+
+## What we learned building chapter 1
+
+Checked in Sublime Text 4 build 4215 on macOS. Keep these in mind; each one
+cost several tries to find.
+
+### Key observer
+
+- A key binding whose context asks the plugin and gets False falls through to
+  Sublime Text's own binding: proven with real key presses (Cmd+Shift+J).
+- A `setting.*` context listed first is checked natively: in any other file
+  the plugin is never called, so the observer costs nothing elsewhere.
+
+### minihtml (the coach panel)
+
+- `font-family: system` for UI text; the default is the editor font.
+- Margins on inline elements are ignored. Inline-block elements always touch
+  their neighbours: no margin, padding, spacer or space separates them.
+  Keycaps are therefore plain inline elements separated by `&nbsp;`, inside a
+  container whose line height fits them (their padding is drawn but takes no
+  layout space).
+- An empty inline-block renders only if its line has some text; a row of
+  pills needs a trailing `&nbsp;`.
+- `.a .b` and `.a.b` work; `.a.b .c` is ignored (a test checks for it).
+- A block inside a link does not render; links wrap inline content only.
+- `html.escape(quote=True)` writes `&#x27;`, which minihtml may not decode:
+  text is escaped without quotes.
+- `add_regions` wants one annotation per region (pad with empty strings), or
+  it raises.
+
+### Focus
+
+- Sublime Text runs no key bindings while an HTML sheet has focus, and
+  reports no focus change when one takes it. The driver checks four times a
+  second and hands the keyboard back to the practice file.
+- The coach sheet is found by the id stored in the window's settings, not
+  "the first HTML sheet".
+- Sublime Text only reloads `sublime_tutor.py`; it purges `tutor.*` modules
+  so a reload picks up every change, and re-adopts open tutor windows.
+
+### Testing
+
+- `tools/live_test.py` drives the real editor: it checks every generated
+  exercise against the real command in its file's syntax, then plays a
+  chapter with real key presses (macOS, Accessibility permission).
+- Keys go to the frontmost Sublime Text window, so the test brings the tutor
+  window to the front before each press.
+
+## Plan for the remaining chapters
+
+Built in order of the machinery they need, each committed with unit tests,
+the edits check and a live run before the next:
+
+1. More text edits (delete word, to line end and start, case, sort, indent,
+   comment): the 2.0 "Editing text" shortcuts chapter 1 doesn't cover.
+2. Selections (line, word, brackets, matching bracket, line start and end).
+3. Multiple cursors (next occurrence, skip, all occurrences, split into
+   lines, column selection), with typing.
+4. Find and replace (find panel, next, all, replace all, incremental).
+5. Goto Anything (files in a small project, symbols, lines, jump back).
+6. Panes and tabs (tabs, groups, layouts, reopen a closed tab).
+7. Make it yours (command palette, settings, key bindings).
+
+A coverage test lists every shortcut in source/shortcuts.json as taught by a
+chapter or left out on purpose, with the reason.
