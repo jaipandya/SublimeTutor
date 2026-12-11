@@ -26,6 +26,7 @@ import time
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
 
+from tutor import drills, edits  # noqa: E402
 from tutor.keys import Shortcuts  # noqa: E402
 
 APP = "/Applications/Sublime Text.app"
@@ -52,14 +53,18 @@ for w in list {
 """
 
 
+TRACK_KEYS = {key: i + 1 for i, (key, _, _) in enumerate(drills.TRACKS)}
+
+
 class Failure(Exception):
     pass
 
 
 class Live:
 
-    def __init__(self, shots):
+    def __init__(self, shots, track):
         self.shots = shots
+        self.track = track
         self.tmp = tempfile.mkdtemp(prefix="sublime-tutor-live-")
         self.state_path = os.path.join(self.tmp, "state.json")
         self.table = json.load(open(os.path.join(ROOT, "source", "shortcuts.json")))
@@ -81,7 +86,10 @@ class Live:
         for _ in range(100):
             if os.path.exists(self.state_path):
                 with open(self.state_path) as handle:
-                    return json.load(handle)
+                    s = json.load(handle)
+                if s.get("errors"):
+                    raise Failure("the plugin hit an error:\n" + s["errors"][0])
+                return s
             time.sleep(0.05)
         raise Failure("no state from Sublime Text")
 
@@ -97,6 +105,9 @@ class Live:
 
     def press(self, key):
         """Press one key like 'super+shift+d' in Sublime Text."""
+        # Bring the tutor window to the front: another Sublime Text window may be
+        # in front, and the key would go there
+        self.command("sublime_tutor")
         *mods, main = key.split("+")
         using = ", ".join(MODIFIERS[m] for m in mods)
         using = " using {%s}" % using if using else ""
@@ -139,10 +150,47 @@ class Live:
         path = os.path.join(self.shots, "%02d-%s.png" % (len(self.shot_names), name))
         subprocess.run(["screencapture", "-x", "-o", "-l" + self.window_id, path], check=True)
 
+    # ----- the simulators against the real editor ----------------------------------
+
+    def check_edits(self, seeds=40):
+        """Every kind of exercise, in its file's syntax, through the real command."""
+        cases, expected = [], []
+        for track, _, _ in drills.TRACKS:
+            for skill_id in drills.GENERATORS:
+                for seed in range(seeds):
+                    d = drills.generate(skill_id, seed, seed % 3, track)
+                    command, args = self.shortcuts.command(skill_id)
+                    cases.append({"text": d.start.text(), "row": d.start.row,
+                                  "col": d.start.col, "syntax": d.syntax, "command": command,
+                                  "args": args, "times": d.times})
+                    expected.append(d)
+        path = os.path.join(self.tmp, "cases.json")
+        out = os.path.join(self.tmp, "edits.json")
+        with open(path, "w") as handle:
+            json.dump(cases, handle)
+        self.command("sublime_tutor_live_edits", {"cases": path, "out": out})
+        for _ in range(300):
+            if os.path.exists(out):
+                break
+            time.sleep(0.1)
+        else:
+            raise Failure("no results from the edits check")
+        with open(out) as handle:
+            results = json.load(handle)
+        for d, r in zip(expected, results):
+            got = edits.Buffer.from_text(r["text"])
+            if not d.solved_by(got):
+                raise Failure("%s in %s doesn't do what the simulator says:\n%s\nexpected:\n%s"
+                              % (d.skill, d.file, got.lines, d.expected.lines))
+        return len(results)
+
     # ----- the run ---------------------------------------------------------------
 
     def run(self):
         s = self.wait_for(lambda s: s.get("session"), "the tutor window", 6)
+        s = self.wait_for(lambda s: s["screen"] == "welcome", "the welcome screen")
+        self.shot("welcome")
+        self.press(str(TRACK_KEYS[self.track]))
         s = self.wait_for(lambda s: s["screen"] == "home", "the home screen")
         self.shot("home")
         self.press("enter")
@@ -240,6 +288,8 @@ def summary(s):
 def main():
     parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     parser.add_argument("--shots", help="save a screenshot of every screen in this folder")
+    parser.add_argument("--track", default="ops", choices=sorted(TRACK_KEYS),
+                        help="the kind of work to pick on the welcome screen")
     args = parser.parse_args()
     if sys.platform != "darwin":
         print("The live test only runs on macOS.", file=sys.stderr)
@@ -254,12 +304,13 @@ def main():
     backup = PROGRESS + ".live-test-backup"
     if os.path.exists(PROGRESS):
         os.replace(PROGRESS, backup)
-    live = Live(args.shots)
+    live = Live(args.shots, args.track)
     try:
         # Reload the plugin so an open tutor window starts with fresh progress
         os.utime(os.path.join(ROOT, "sublime_tutor.py"))
         time.sleep(1.5)  # let Sublime Text load the helper and the plugin
-        live.command("sublime_tutor_action", {"name": "home"})
+        checked = live.check_edits()
+        print("%d exercises, in their files' syntaxes, match the real commands." % checked)
         live.command("sublime_tutor")
         exercises, right = live.run()
         print("Live test passed: %d exercises and the quiz (%d right), the challenge and the "

@@ -61,11 +61,19 @@ class Coach:
             pool.extend(s.id for s in ch.skills)
         return pool
 
-    def _load(self, buffer, marks=(), note="", editable=True):
+    @property
+    def track(self):
+        return self.progress.get("track") or "mix"
+
+    def _load(self, buffer, marks=(), note="", editable=True, file=None, syntax=None):
         self.commands = []
         self.feedback = None
         self.loaded_at = self.clock()
-        self._emit(do="load", buffer=buffer, marks=list(marks), note=note, editable=editable)
+        self._emit(do="load", buffer=buffer, marks=list(marks), note=note, editable=editable,
+                   file=file, syntax=syntax)
+
+    def _load_drill(self, drill):
+        self._load(drill.start, drill.marks, drill.note, file=drill.file, syntax=drill.syntax)
 
     def _timed(self, skill_id):
         """Seconds this exercise took, and whether it's a new best for the skill."""
@@ -92,6 +100,8 @@ class Coach:
     # ----- screens ---------------------------------------------------------
 
     def home(self):
+        if not self.progress.get("track"):
+            return self.welcome()
         self.screen = "home"
         self.chapter = None
         self.runner = None
@@ -99,6 +109,15 @@ class Coach:
         self.commands = []
         self._load(edits.Buffer([""]), editable=False)
         self._emit(do="phase", value="next")
+
+    def welcome(self):
+        """First start, or "change": what kind of files to practise on."""
+        self.screen = "welcome"
+        self.chapter = None
+        self.runner = None
+        self.drill = None
+        self._load(edits.Buffer([""]), editable=False)
+        self._emit(do="phase", value="answer")
 
     def open_chapter(self, chapter_id):
         self.chapter = course.chapter(chapter_id)
@@ -158,11 +177,11 @@ class Coach:
         self._new_rep()
 
     def _new_rep(self):
-        self.drill = drills.generate(self.skill.id, self._seed(), level=self.rep)
+        self.drill = drills.generate(self.skill.id, self._seed(), level=self.rep, track=self.track)
         self.rep_done = False
         self.hinted = False
         self.show_hook = False
-        self._load(self.drill.start, self.drill.marks, self.drill.note)
+        self._load_drill(self.drill)
         self._emit(do="phase", value="doing")
 
     def keys_visible(self):
@@ -209,17 +228,19 @@ class Coach:
     def _ask(self):
         r = self.runner
         item = r["items"][r["index"]]
-        self.question = questions.make(item, self.shortcuts, self._pool(), self._seed())
+        self.question = questions.make(item, self.shortcuts, self._pool(), self._seed(),
+                                       self.track)
         self.answered = None
         self.hinted = False
         q = self.question
         if q.format == "do":
             self.drill = q.drill
-            self._load(q.drill.start, q.drill.marks, q.drill.note)
+            self._load_drill(q.drill)
             self._emit(do="phase", value="doing")
         elif q.format == "predict":
             self.drill = None
-            self._load(q.before, [q.before.row], "your cursor is on this line", editable=False)
+            self._load(q.before, [q.before.row], "your cursor", editable=False, file=q.file,
+                       syntax=q.syntax)
             self._emit(do="phase", value="answer")
         else:
             self.drill = None
@@ -242,6 +263,12 @@ class Coach:
         self._save()
 
     def answer(self, index):
+        if self.screen == "welcome":
+            if 0 <= index < len(drills.TRACKS):
+                self.progress["track"] = drills.TRACKS[index][0]
+                self._save()
+                self.home()
+            return
         q = self.question
         if self.screen not in ("warmup", "quiz", "review", "practice") or self.answered:
             return
@@ -314,10 +341,10 @@ class Coach:
     def _start_challenge(self):
         self.screen = "challenge"
         self._set_resume("challenge")
-        self.challenge = make_challenge(random.Random(self._seed()))
+        self.challenge = make_challenge(random.Random(self._seed()), self.track)
         self.challenge_done = False
         self.used = 0
-        self._load(self.challenge["start"], self.challenge["marks"], "")
+        self._load_challenge()
         self._emit(do="phase", value="doing")
 
     # ----- summary ---------------------------------------------------------
@@ -349,8 +376,15 @@ class Coach:
         if handler:
             handler(arg)
 
+    def _load_challenge(self):
+        ch = self.challenge
+        self._load(ch["start"], ch["marks"], "", file=ch["file"], syntax=ch["syntax"])
+
     def _act_home(self, _):
         self.home()
+
+    def _act_track(self, _):
+        self.welcome()
 
     def _act_chapter(self, chapter_id):
         self.open_chapter(chapter_id)
@@ -408,9 +442,9 @@ class Coach:
 
     def _act_reset(self, _):
         if self.screen in ("step", "warmup", "quiz", "review", "practice") and self.drill:
-            self._load(self.drill.start, self.drill.marks, self.drill.note)
+            self._load_drill(self.drill)
         elif self.screen == "challenge":
-            self._load(self.challenge["start"], self.challenge["marks"], "")
+            self._load_challenge()
             self.used = 0
 
     def _act_skip(self, _):
@@ -503,21 +537,26 @@ class Coach:
 
 # ----- the chapter 1 challenge ------------------------------------------------
 
-def make_challenge(rng):
-    """Messy text to tidy with the chapter's shortcuts, and how to tidy it.
+def make_challenge(rng, track="mix"):
+    """A messy file to tidy with the chapter's shortcuts, and how to tidy it.
 
-    The target has a list, an empty line, an ordered list and a sentence. The
-    mess repeats a list line, drops the empty line, swaps two ordered lines
-    and breaks the sentence. The fixes are checked to rebuild the target.
+    The target is a real file: a block of lines, an empty line, lines in an
+    order that matters, and one long line. The mess repeats a line, drops the
+    empty line, swaps two ordered lines and breaks the long line in two. The
+    fixes are checked to rebuild the target exactly.
     """
+    kits = [k for k in drills.kits(track, "pool") if k.ordered and k.joins] or \
+        [k for k in drills.KITS if k.pool and k.ordered and k.joins]
     for _ in range(100):
-        group_a = drills._pick(rng, drills.LISTS, 3, 4)
-        group_b = drills._pick(rng, drills.ORDERED, 4, 5)
-        head, tail = rng.choice(drills.SENTENCES)
-        sentence = head + " " + tail
-        if len(set(group_a + group_b + [sentence])) < len(group_a) + len(group_b) + 1:
+        kit = rng.choice(kits)
+        group_a = drills._sample(rng, kit.pool, 3, 4)
+        group_b = drills._run(rng, rng.choice(kit.ordered), 4, 5)
+        head, tail = rng.choice(kit.joins)
+        joined = head + " " + tail
+        everything = group_a + group_b + [joined]
+        if len(set(everything)) < len(everything):
             continue
-        target = group_a + [""] + group_b + [sentence]
+        target = group_a + [""] + group_b + [joined]
         repeat = rng.randrange(len(group_a))
         swap = rng.randrange(len(group_b) - 1)
         mess_a = group_a[:repeat + 1] + [group_a[repeat]] + group_a[repeat + 1:]
@@ -540,8 +579,9 @@ def make_challenge(rng):
         marks = [repeat + 1, len(mess_a) + swap, len(mess_a) + swap + 1,
                  len(start) - 2, len(start) - 1]
         return {"start": buffer, "target": edits.Buffer(target), "marks": marks, "par": 4,
-                "fixes": fixes,
-                "tasks": ["Delete the repeated line", "Add the missing empty line",
-                          "Swap the two lines that are out of order",
-                          "Join the broken sentence"]}
+                "fixes": fixes, "file": kit.file, "syntax": kit.syntax,
+                "tasks": ["Delete the repeated %s" % drills.code(group_a[repeat]),
+                          "Add the empty line that separates the two blocks",
+                          "Put the %s back in order" % kit.what,
+                          "Join the line that's broken in two"]}
     raise RuntimeError("could not make a challenge")

@@ -8,6 +8,7 @@ import datetime
 import json
 import os
 import time
+import traceback
 
 import sublime
 
@@ -20,8 +21,18 @@ SETTINGS = "Sublime Tutor.sublime-settings"
 TABLE_RESOURCE = "Packages/%s/source/shortcuts.json" % PACKAGE
 MARKS = "sublime_tutor_marks"
 PRESS_WINDOW = 1.0   # seconds between a key press and its command
+KEYBOARD_CHECK_MS = 250
+
+PLAIN = "Packages/Text/Plain text.tmLanguage"
 
 SESSIONS = {}        # window id -> Session
+_SYNTAXES = []
+
+
+def available_syntaxes():
+    if not _SYNTAXES:
+        _SYNTAXES.append({s.path for s in sublime.list_syntaxes()})
+    return _SYNTAXES[0]
 
 
 def progress_path():
@@ -81,20 +92,37 @@ class Session:
         self.loading = False
         self.check_pending = False
         self.token = 0
+        self.errors = []
         # A plugin reload leaves the old session's message behind
         practice.erase_phantoms("sublime_tutor_message")
         self.phantoms = sublime.PhantomSet(practice, "sublime_tutor_message")
         self.coach = Coach(load_progress(), Shortcuts(shortcut_table(), sublime.platform()),
                            today())
         self.flush()
+        sublime.set_timeout(self.keep_keyboard, KEYBOARD_CHECK_MS)
 
     # ----- coach -> Sublime Text -------------------------------------------
 
     def flush(self):
-        """Carry out the coach's effects, then redraw it."""
+        """Carry out the coach's effects, then redraw it.
+
+        Each effect runs on its own: if one fails, the rest still happen and
+        the coach is still redrawn, so the screen never falls out of step.
+        """
         for effect in self.coach.take_effects():
-            getattr(self, "_effect_" + effect["do"])(effect)
-        self.draw()
+            try:
+                getattr(self, "_effect_" + effect["do"])(effect)
+            except Exception:
+                self.failed("effect %s" % effect["do"])
+        try:
+            self.draw()
+        except Exception:
+            self.failed("draw")
+
+    def failed(self, what):
+        message = traceback.format_exc()
+        self.errors.append("%s: %s" % (what, message))
+        print("Sublime Tutor: %s failed\n%s" % (what, message))
 
     def draw(self):
         if self.sheet:
@@ -113,6 +141,7 @@ class Session:
         if hasattr(view, "clear_undo_stack"):
             # Undo shouldn't bring back the previous exercise
             view.clear_undo_stack()
+        self._file(effect.get("file"), effect.get("syntax"))
         view.set_read_only(not effect["editable"])
         # Nothing to edit: no line numbers or current line, just the message
         for key in ("highlight_line", "line_numbers", "gutter"):
@@ -123,6 +152,16 @@ class Session:
         self.loading = False
         if effect["editable"]:
             self.window.focus_view(view)
+
+    def _file(self, name, syntax):
+        """Name the practice tab after the exercise's file, with its colours."""
+        view = self.practice
+        view.set_name(name or "Practice")
+        syntax = syntax or PLAIN
+        if syntax not in available_syntaxes():
+            syntax = PLAIN
+        if view.settings().get("syntax") != syntax:
+            view.assign_syntax(syntax)
 
     def _effect_mark(self, effect):
         self._marks(effect["rows"], effect["note"], good=effect["good"])
@@ -153,8 +192,9 @@ class Session:
         scope = "region.greenish" if good else "region.orangish"
         colour = view.style_for_scope(scope).get("foreground", "")
         text = ("\u2713 " + note) if good else ("\u2190 " + note if note else "")
+        # One annotation per region: the note on the first, nothing on the rest
         annotations = ['<span style="color: %s">%s</span>' % (colour, render.esc(text))] \
-            if text else []
+            + [""] * (len(regions) - 1) if text else []
         view.add_regions(MARKS, regions, scope, "", sublime.DRAW_NO_FILL,
                          annotations=annotations, annotation_color=colour)
 
@@ -175,6 +215,21 @@ class Session:
         # Back to the practice file after a click in the coach: exercises,
         # and keys like Enter and 1 to 4, all happen there
         self.window.focus_view(self.practice)
+
+    def keep_keyboard(self):
+        """Keep the keyboard in the practice file.
+
+        A click in the coach gives it the keyboard, and Sublime Text runs no key
+        bindings for an HTML sheet, so Return and 1 to 4 would do nothing. It
+        doesn't report that focus moved either, so this checks four times a
+        second, while the tutor window is open, and hands the keyboard back.
+        """
+        if not self.alive():
+            return
+        sheet = self.window.active_sheet()
+        if sheet and self.sheet and sheet.id() == self.sheet.id():
+            self.window.focus_view(self.practice)
+        sublime.set_timeout(self.keep_keyboard, KEYBOARD_CHECK_MS)
 
     def pressed(self, skill_id):
         self.presses.append((skill_id, time.time()))
@@ -285,6 +340,7 @@ def start():
         s.set("font_size", font_size)
 
     sheet = window.new_html_sheet("Sublime Tutor", "", 0, 1)
+    window.settings().set("sublime_tutor_sheet", sheet.id())
     session = Session(window, practice, sheet)
     SESSIONS[window.id()] = session
     window.focus_view(practice)
@@ -298,7 +354,10 @@ def adopt():
             continue
         practice = next((v for v in window.views()
                          if v.settings().get("sublime_tutor_practice")), None)
-        sheet = next((s for s in window.sheets() if isinstance(s, sublime.HtmlSheet)), None)
+        # The coach is the HTML sheet whose id the window remembers
+        sheet_id = window.settings().get("sublime_tutor_sheet")
+        sheet = next((s for s in window.sheets()
+                      if isinstance(s, sublime.HtmlSheet) and s.id() == sheet_id), None)
         if practice and sheet:
             SESSIONS[window.id()] = Session(window, practice, sheet)
 

@@ -21,7 +21,7 @@ def state(window):
         return {"session": False}
     c = session.coach
     out = {"session": True, "screen": c.screen, "phase": session.phase,
-           "feedback": c.feedback, "progress": c.progress}
+           "feedback": c.feedback, "progress": c.progress, "errors": session.errors}
     if c.screen == "step":
         out.update(step=c.step_index, rep=c.rep, rep_done=c.rep_done, step_done=c.step_done,
                    skill=c.drill.skill, times=c.drill.times)
@@ -52,3 +52,27 @@ class SublimeTutorLiveCursorCommand(sublime_plugin.WindowCommand):
         point = view.text_point(row, col)
         view.sel().clear()
         view.sel().add(sublime.Region(point, point))
+
+
+class SublimeTutorLiveEditsCommand(sublime_plugin.WindowCommand):
+    """Run exercises through the real commands, each in its file's syntax."""
+
+    def run(self, cases, out):
+        with open(cases) as handle:
+            cases = json.load(handle)
+        view = self.window.new_file()
+        view.set_scratch(True)
+        results = []
+        for case in cases:
+            if view.settings().get("syntax") != case["syntax"]:
+                view.assign_syntax(case["syntax"])
+            view.run_command("sublime_tutor_replace", {"text": case["text"], "row": case["row"],
+                                                       "col": case["col"]})
+            for _ in range(case["times"]):
+                view.run_command(case["command"], case["args"])
+            row, col = view.rowcol(view.sel()[0].b)
+            results.append({"text": view.substr(sublime.Region(0, view.size())), "row": row})
+        view.close()
+        with open(out + ".tmp", "w") as handle:
+            json.dump(results, handle)
+        os.replace(out + ".tmp", out)

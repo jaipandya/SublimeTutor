@@ -4,9 +4,13 @@ alt
 api
 backtick
 cmd
+crontab
+css
 ctrl
 def
+devops
 diff
+dockerfiles
 fn
 foo
 github
@@ -22,6 +26,8 @@ osx
 pandya
 popup
 screenshot
+sql
+sysadmin
 tarball
 textmate
 uncomment
@@ -31,4 +37,5 @@ utf
 versa
 vimtutor
 whitespace
+workflows
 xml

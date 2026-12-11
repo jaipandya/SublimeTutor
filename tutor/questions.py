@@ -31,10 +31,12 @@ def split_item(item):
 
 class Question:
     __slots__ = ("item", "skill", "format", "prompt", "choices", "correct", "explain", "drill",
-                 "before")
+                 "before", "file", "syntax")
 
     def __init__(self, item, skill, fmt, prompt, choices=None, correct=None, explain="",
-                 drill=None, before=None):
+                 drill=None, before=None, file=None, syntax=None):
+        self.file = file
+        self.syntax = syntax
         self.item = item
         self.skill = skill
         self.format = fmt
@@ -50,7 +52,7 @@ def _others(skill_id, pool):
     return [s for s in pool if s != skill_id]
 
 
-def _keys_question(skill_id, shortcuts, pool, rng):
+def _keys_question(skill_id, shortcuts, pool, rng, track):
     sk, _ = course.skill(skill_id)
     mine = normalize_keys(shortcuts.keys(skill_id))
     candidates = []
@@ -66,10 +68,10 @@ def _keys_question(skill_id, shortcuts, pool, rng):
         "Which shortcut would you press to %s?" % _lower_first(sk.title),
         [{"caps": shortcuts.caps(o), "skill": o} for o in options],
         options.index(skill_id),
-        "%s: %s" % (sk.title, sk.action))
+        sk.action)
 
 
-def _action_question(skill_id, shortcuts, pool, rng):
+def _action_question(skill_id, shortcuts, pool, rng, track):
     sk, _ = course.skill(skill_id)
     mine = normalize_keys(shortcuts.keys(skill_id))
     candidates = [o for o in _others(skill_id, pool)
@@ -85,10 +87,11 @@ def _action_question(skill_id, shortcuts, pool, rng):
         sk.action)
 
 
-def _predict_question(skill_id, shortcuts, pool, rng):
+def _predict_question(skill_id, shortcuts, pool, rng, track):
     sk, _ = course.skill(skill_id)
     for _ in range(50):
-        lines = drills._pick(rng, drills.LISTS, 4, 5)
+        kit, short = drills.short_file(rng, track)
+        lines = rng.sample(short, rng.randint(4, 5))
         row = rng.randint(1, len(lines) - 2)
         before = edits.Buffer(lines, row, rng.randint(0, len(lines[row])))
         right = edits.apply(skill_id, before)
@@ -111,13 +114,14 @@ def _predict_question(skill_id, shortcuts, pool, rng):
         "Your cursor is on the outlined line. What do you get when you press these keys?",
         [{"lines": list(text), "skill": s} for text, s in options],
         correct,
-        "%s: %s" % (sk.title, sk.action),
-        before=before)
+        sk.action,
+        before=before, file=kit.file, syntax=kit.syntax)
 
 
-def _do_question(skill_id, shortcuts, pool, rng):
+def _do_question(skill_id, shortcuts, pool, rng, track):
     sk, _ = course.skill(skill_id)
-    drill = drills.generate(skill_id, rng.randrange(1 << 30), level=rng.randint(0, 2))
+    drill = drills.generate(skill_id, rng.randrange(1 << 30), level=rng.randint(0, 2),
+                            track=track)
     return Question(
         item_id(skill_id, "do"), skill_id, "do",
         drill.task, explain=sk.action, drill=drill)
@@ -135,13 +139,14 @@ def _lower_first(text):
     return text[:1].lower() + text[1:]
 
 
-def make(item, shortcuts, pool, seed):
+def make(item, shortcuts, pool, seed, track="mix"):
     """A fresh question for an item such as 'join_lines.keys'.
 
     pool: the skills its wrong answers may come from (at least four).
+    track: the kind of work the exercises' files come from.
     """
     skill_id, fmt = split_item(item)
-    return BUILDERS[fmt](skill_id, shortcuts, pool, random.Random(seed))
+    return BUILDERS[fmt](skill_id, shortcuts, pool, random.Random(seed), track)
 
 
 def chapter_items(chapter, rng):

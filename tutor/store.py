@@ -18,6 +18,7 @@ def fresh():
         "leitner": {},      # see tutor/leitner.py
         "stats": {"keyboard": 0, "other": 0},
         "best": {},         # skill id -> fastest exercise, in seconds
+        "track": None,      # the kind of work exercises come from: python, web, ops or mix
     }
 
 
@@ -42,6 +43,8 @@ def loads(text):
         progress["leitner"] = {
             k: v for k, v in data["leitner"].items()
             if isinstance(v, dict) and isinstance(v.get("box"), int) and 1 <= v["box"] <= 5}
+    if data.get("track") in ("python", "web", "ops", "mix"):
+        progress["track"] = data["track"]
     if isinstance(data.get("best"), dict):
         progress["best"] = {k: v for k, v in data["best"].items()
                             if isinstance(v, (int, float)) and v >= 0}

@@ -52,7 +52,10 @@ def coach_screens():
     for platform in tutorial.PLATFORMS:
         for name, page in player.screens(platform):
             page = re.sub(r"<style>.*?</style>", "", page, flags=re.S)
-            page = re.sub(r'<div class="ln[^"]*">.*?</div>', "", page, flags=re.S)
+            # Code isn't prose: file contents and names
+            page = re.sub(r'<div class="code">(?:<div>.*?</div>)*</div>', "", page, flags=re.S)
+            page = re.sub(r'<span class="code-inline">.*?</span>', "", page, flags=re.S)
+            page = re.sub(r'<div class="code-line">.*?</div>', "", page, flags=re.S)
             text = html.unescape(re.sub(r"<[^>]+>", " ", page))
             docs["coach/%s/%s" % (platform, name)] = text
     return docs

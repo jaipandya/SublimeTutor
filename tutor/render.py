@@ -1,110 +1,182 @@
-"""The coach panel's HTML. Pure Python.
+"""The coach panel's HTML, built from a small set of components. Pure Python.
 
-Sublime Text draws it with minihtml, a small subset of HTML and CSS. Colours
-come from the user's colour scheme (var(--foreground), var(--greenish) and
-so on), so the coach fits light and dark schemes alike. The one bold element
-is the keycaps; everything around them stays quiet.
+Sublime Text draws it with minihtml, a subset of HTML and CSS. Colours come
+from the user's colour scheme (var(--foreground), var(--greenish) and so on),
+so the coach fits light and dark schemes alike.
+
+Everything follows one design system:
+
+- Tokens: a spacing scale, a type scale, two radii and a handful of colours.
+  The stylesheet is generated from them; no screen sets its own sizes.
+- Components: header, title, lead, section, text, keys, callout, card, row,
+  choices, code, columns, actions and footer. Every component is a block
+  whose spacing comes from the scale: a gap below it, padding inside it.
+- One bold element per screen: the keycaps. One accent: the scheme's orange.
 """
 import html
 import json
+import re
 
-from . import course, edits, leitner, questions
+from . import course, drills, edits, leitner, questions
+
+# ----- tokens -------------------------------------------------------------------
+
+SPACE = {1: "0.25rem", 2: "0.5rem", 3: "0.75rem", 4: "1rem", 5: "1.25rem", 6: "1.5rem",
+         7: "1.75rem", 8: "2rem"}
+TYPE = {"xs": "0.8rem", "sm": "0.875rem", "md": "1rem", "lg": "1.125rem", "xl": "1.375rem",
+        "xxl": "1.75rem", "display": "2.5rem"}
+RADIUS = {"r_sm": "0.3rem", "r_md": "0.55rem"}
+COLOR = {
+    "text": "var(--foreground)",
+    "muted": "color(var(--foreground) alpha(0.62))",
+    "faint": "color(var(--foreground) alpha(0.12))",
+    "line": "color(var(--foreground) alpha(0.09))",
+    "surface": "color(var(--background) blend(var(--foreground) 94%))",
+    "raised": "color(var(--background) blend(var(--foreground) 86%))",
+    "edge": "color(var(--background) blend(var(--foreground) 66%))",
+    "accent": "var(--orangish)",
+    "success": "var(--greenish)",
+    "danger": "var(--redish)",
+    "warning": "var(--yellowish)",
+}
+GAP = SPACE[5]          # the space below every block component
+
+
+def _tint(color, alpha):
+    return "color(%s alpha(%s))" % (color, alpha)
+
+
+TINTS = {
+    "success_bg": _tint(COLOR["success"], 0.15), "danger_bg": _tint(COLOR["danger"], 0.15),
+    "warning_bg": _tint(COLOR["warning"], 0.15), "accent_bg": _tint(COLOR["accent"], 0.13),
+    "accent_cell": _tint(COLOR["accent"], 0.26), "success_cell": _tint(COLOR["success"], 0.3),
+    "danger_cell": _tint(COLOR["danger"], 0.22),
+}
 
 CSS = """
 html { background-color: var(--background); }
-body { margin: 0; padding: 1.4rem 1.8rem 2rem 1.8rem; color: var(--foreground);
-       font-family: system; font-size: 1rem; line-height: 1.5; }
-a { color: var(--orangish); text-decoration: none; }
-p { margin: 0 0 0.8rem 0; }
-h1 { font-size: 1.9rem; font-weight: bold; margin: 0.2rem 0 0.3rem 0; line-height: 1.2; }
-h2 { font-size: 1.15rem; font-weight: bold; margin: 1.4rem 0 0.5rem 0; }
-.crumb { color: color(var(--foreground) alpha(0.6)); font-size: 0.9rem; margin: 0 0 0.5rem 0; }
-.lead { font-size: 1.1rem; margin: 0 0 1rem 0; }
-.muted { color: color(var(--foreground) alpha(0.6)); }
-.small { font-size: 0.9rem; }
+body { margin: 0; padding: {s6} {s7} {s8} {s7}; color: {text}; font-family: system;
+       font-size: {md}; line-height: 1.5; }
+a { color: {accent}; text-decoration: none; }
 
-.bar { margin: 0 0 1.2rem 0; }
-.seg { font-size: 0.35rem; line-height: 0.35rem; padding: 0 0.95rem; margin-right: 0.25rem;
-       border-radius: 0.2rem; background-color: color(var(--foreground) alpha(0.13)); }
-.seg.done { background-color: var(--orangish); }
-.seg.now { background-color: color(var(--orangish) alpha(0.45)); }
-.seg.right { background-color: var(--greenish); }
-.seg.wrong { background-color: var(--redish); }
+.header { margin: 0 0 {s6} 0; }
+.crumb { font-size: {sm}; color: {muted}; margin: 0 0 {s2} 0; }
+.pill { display: inline-block; width: 1.9rem; height: 0.4rem; margin: 0 0.3rem 0 0;
+        border-radius: 0.2rem; background-color: {faint}; }
+.dense .pill { width: 0.95rem; margin: 0 0.2rem 0 0; }
+.pill.done, .pill.right { background-color: {success}; }
+.pill.now { background-color: {accent}; }
+.pill.wrong { background-color: {danger}; }
+.small-pills .pill { width: 1.3rem; height: 0.35rem; }
 
-.keys { margin: 0.9rem 0 1.1rem 0; }
-.cap { font-family: system; font-weight: bold; padding: 0.35rem 0.75rem; margin-right: 0.35rem; border-radius: 0.45rem;
-       color: var(--foreground);
-       background-color: color(var(--background) blend(var(--foreground) 84%));
-       border-bottom: 0.22rem solid color(var(--background) blend(var(--foreground) 62%)); }
-.hero .cap { font-size: 1.7rem; padding: 0.45rem 1.05rem; border-radius: 0.6rem; }
-.mid .cap { font-size: 1.15rem; }
-.tiny .cap { font-size: 0.85rem; padding: 0.1rem 0.45rem; border-bottom-width: 0.14rem;
-             margin-right: 0.2rem; }
-.then { margin: 0 0.5rem 0 0.2rem; color: color(var(--foreground) alpha(0.6)); }
+.title { font-size: {xxl}; font-weight: bold; line-height: 1.2; margin: 0 0 {s2} 0; }
+.title.display { font-size: {display}; line-height: 1.1; }
+.title.question { font-size: {xl}; line-height: 1.3; margin: 0 0 {gap} 0; }
+.lead { font-size: {lg}; color: {muted}; margin: 0 0 {gap} 0; }
+.section { font-size: {md}; font-weight: bold; margin: {s6} 0 {s3} 0; }
+.text { margin: 0 0 {s3} 0; }
+.task { font-size: {lg}; }
+.label { font-size: {sm}; color: {muted}; margin: 0 0 {s2} 0; }
+.muted { color: {muted}; }
+.small { font-size: {sm}; }
+.strong { font-weight: bold; }
 
-.task { font-size: 1.1rem; margin: 0.4rem 0 0.8rem 0; }
-.reps { margin: 0 0 0.3rem 0; color: color(var(--foreground) alpha(0.6)); font-size: 0.9rem; }
+.code-inline { font-family: monospace; font-size: 0.92em; padding: 0 0.3rem;
+               border-radius: {r_sm}; background-color: {raised}; }
+.code-line { font-family: monospace; font-size: {sm}; margin: {s2} 0 0 0;
+             padding: {s1} {s3}; border-radius: {r_sm}; background-color: {surface}; }
 
-.pics { margin: 0.8rem 0 1rem 0; }
+.keys { margin: 0 0 {gap} 0; }
+.cap { display: inline; font-family: system; font-weight: bold; color: {text};
+       background-color: {raised}; border-bottom: 0.16em solid {edge};
+       border-radius: 0.3em; padding: 0.22em 0.55em; }
+.lg { font-size: 1.45rem; line-height: 2.5; }
+.lg .cap { border-radius: 0.35em; padding: 0.3em 0.65em; }
+.md { font-size: 1.15rem; line-height: 2.4; }
+.sm { font-size: 0.92rem; }
+.sm .cap { padding: 0.18em 0.45em; }
+.then { color: {muted}; font-size: {sm}; }
+
+.callout { padding: {s3} {s4}; border-radius: {r_md}; margin: 0 0 {gap} 0;
+           background-color: {surface}; line-height: 1.7; }
+.callout.success { background-color: {success_bg}; }
+.callout.danger { background-color: {danger_bg}; }
+.callout.warning { background-color: {warning_bg}; }
+.callout .head { font-weight: bold; }
+.success .head { color: {success}; }
+.danger .head { color: {danger}; }
+.warning .head { color: {warning}; }
+.accent { font-weight: bold; color: {accent}; }
+
+.card { padding: {s3} {s4}; border-radius: {r_md}; margin: 0 0 {s3} 0;
+        background-color: {surface}; line-height: 1.8; }
+.card.primary { background-color: {accent_bg}; }
+.card-title { font-weight: bold; font-size: {lg}; }
+.card-title a { color: {text}; }
+.card-body { font-size: {sm}; color: {muted}; line-height: 1.6; }
+
+.row { padding: {s3} 0; border-bottom: 1px solid {line}; line-height: 1.8; }
+.row-title { font-weight: bold; }
+.row-title a { color: {text}; }
+.row-body { font-size: {sm}; color: {muted}; line-height: 1.6; }
+.list { margin: 0 0 {gap} 0; }
+.item { padding: {s1} 0; line-height: 2; }
+.item-name { display: inline-block; width: 9.5rem; }
+.num { font-weight: bold; color: {accent}; }
+.hint { font-size: {sm}; color: {muted}; font-weight: normal; }
+
+.choices { margin: 0 0 {s3} 0; }
+.choice { padding: {s2} {s4}; margin: 0 0 {s2} 0; border-radius: {r_md};
+          background-color: {surface}; line-height: 2; }
+.choice a { color: {text}; }
+.choice.right { background-color: {success_bg}; }
+.choice.wrong { background-color: {danger_bg}; }
+.choice.dim { color: {muted}; }
+
+.code { font-family: monospace; font-size: {sm}; line-height: 1.6; padding: {s3} {s4};
+        border-radius: {r_md}; margin: 0 0 {gap} 0; background-color: {surface}; }
 .cell { border-radius: 0.2rem; }
-.cell.label { color: color(var(--foreground) alpha(0.55)); }
-.cell.cur { background-color: color(var(--orangish) alpha(0.25)); }
-.cell.new { background-color: color(var(--greenish) alpha(0.3)); }
-.cell.gone { background-color: color(var(--redish) alpha(0.22));
-             color: color(var(--foreground) alpha(0.55)); }
-.code { font-family: monospace, Menlo, Consolas, "DejaVu Sans Mono"; font-size: 0.9rem; padding: 0.55rem 0.7rem; border-radius: 0.45rem;
-        background-color: color(var(--background) blend(var(--foreground) 93%)); }
-.ln { padding: 0 0.3rem; border-radius: 0.2rem; }
-.ln.cur { background-color: color(var(--orangish) alpha(0.22)); }
-.ln.new { background-color: color(var(--greenish) alpha(0.28)); }
-.ln.gone { color: color(var(--foreground) alpha(0.35)); text-decoration: line-through; }
+.cell.label { color: {muted}; }
+.cell.cur { background-color: {accent_cell}; }
+.cell.new { background-color: {success_cell}; }
+.cell.gone { background-color: {danger_cell}; color: {muted}; }
+.cell.right { background-color: {success_bg}; }
+.cell.wrong { background-color: {danger_bg}; }
+.cell.dim { color: {muted}; }
 
-.note { padding: 0.7rem 1rem; border-radius: 0.5rem; margin: 0.8rem 0;
-        background-color: color(var(--background) blend(var(--foreground) 93%)); }
-.note.good { background-color: color(var(--greenish) alpha(0.16)); }
-.note.bad { background-color: color(var(--redish) alpha(0.16)); }
-.note.warn { background-color: color(var(--yellowish) alpha(0.16)); }
-.note .head { font-weight: bold; }
-.best { font-weight: bold; color: var(--orangish); }
-.streak { color: var(--orangish); font-weight: bold; }
-.good .head { color: var(--greenish); }
-.bad .head { color: var(--redish); }
-.warn .head { color: var(--yellowish); }
+.meter { display: inline-block; width: 0.9rem; height: 0.32rem; margin: 0 0.18rem 0 0;
+         border-radius: 0.16rem; background-color: {faint}; }
+.meter.on { background-color: {success}; }
 
-.choice { padding: 0.55rem 0.8rem; margin: 0 0 0.45rem 0; border-radius: 0.5rem;
-          background-color: color(var(--background) blend(var(--foreground) 94%)); }
-.choice.right { background-color: color(var(--greenish) alpha(0.2)); }
-.choice.wrong { background-color: color(var(--redish) alpha(0.2)); }
-.choice.dim { color: color(var(--foreground) alpha(0.5)); }
-.num { font-weight: bold; color: var(--orangish); margin-right: 0.6rem; }
-.choice a { color: var(--foreground); }
-.grid .choice { display: inline-block; width: 13.5rem; vertical-align: top; margin-right: 0.6rem; }
-
-.row { padding: 0.75rem 1rem; margin: 0 0 0.55rem 0; border-radius: 0.55rem;
-       background-color: color(var(--background) blend(var(--foreground) 94%)); }
-.row.main { background-color: color(var(--orangish) alpha(0.14)); }
-.row .title { font-weight: bold; font-size: 1.05rem; }
-.row a.title { color: var(--foreground); }
-.row.later { color: color(var(--foreground) alpha(0.45)); }
-.n { font-weight: bold; color: var(--orangish); margin-right: 0.5rem; }
-.later .n { color: color(var(--foreground) alpha(0.35)); }
-
-.meter { font-size: 0.3rem; line-height: 0.3rem; padding: 0 0.45rem; margin-right: 0.15rem;
-         border-radius: 0.15rem; background-color: color(var(--foreground) alpha(0.13)); }
-.meter.on { background-color: var(--greenish); }
-.skill { margin: 0 0 0.6rem 0; }
-.skill .name { display: inline-block; width: 11rem; }
-
-.go { margin: 1.2rem 0 0.4rem 0; }
-.go a { font-weight: bold; font-size: 1.05rem; }
-.foot { margin-top: 1.6rem; font-size: 0.9rem; }
-.foot a { margin-right: 1.1rem; color: color(var(--foreground) alpha(0.65)); }
-.big { font-size: 2.6rem; font-weight: bold; line-height: 1.1; }
+.actions { margin: {s6} 0 0 0; line-height: 2; }
+.actions a { font-weight: bold; font-size: {lg}; }
+.footer { margin: {s8} 0 0 0; padding: {s3} 0 0 0; border-top: 1px solid {line};
+          font-size: {sm}; color: {muted}; }
+.footer a { color: {muted}; }
 """
+# minihtml supports ".a .b" and ".a.b", but not ".a.b .c": keep selectors to those
 
+
+def stylesheet():
+    values = dict(COLOR)
+    values.update({"s%d" % k: v for k, v in SPACE.items()})
+    values.update(TYPE)
+    values.update(RADIUS)
+    values.update(TINTS)
+    values["gap"] = GAP
+    return re.sub(r"\{(\w+)\}", lambda m: values[m.group(1)], CSS)
+
+
+STYLESHEET = stylesheet()
 ENTER = {"osx": "Return", "windows": "Enter", "linux": "Enter"}
 UNDO = "undo"
+NBSP = "&nbsp;"
+# Keycaps are inline: minihtml draws no gap between inline blocks, whatever
+# sits between them, but keeps the spaces between inline elements
+SPACER = NBSP * 2
 
+
+# ----- text helpers ------------------------------------------------------------------
 
 def esc(text):
     """Text for minihtml: <, > and & escaped. Quotes stay as they are."""
@@ -116,75 +188,186 @@ def attr(text):
     return html.escape(text, quote=False).replace("'", "&apos;").replace('"', "&quot;")
 
 
-def link(text, name, arg=None, cls=None):
+def _code_text(line):
+    """A code line: leading spaces kept, the rest free to wrap."""
+    stripped = line.lstrip(" ")
+    return NBSP * (len(line) - len(stripped)) + esc(stripped) if line else NBSP
+
+
+def rich(text):
+    """Escaped text, with `code` shown as inline code.
+
+    A long piece of code at the end of a sentence goes on its own line, so the
+    sentence doesn't break in the middle of it.
+    """
+    end = re.search(r"`([^`]{25,})`\.?$", text)
+    if end:
+        return '%s<div class="code-line">%s</div>' % (
+            rich(text[:end.start()].rstrip() + ":"), _code_text(end.group(1)))
+    parts = re.split(r"`([^`]*)`", text)
+    out = []
+    for i, part in enumerate(parts):
+        if i % 2:
+            out.append('<span class="code-inline">%s</span>' % esc(part).replace(" ", NBSP))
+        else:
+            out.append(esc(part))
+    return "".join(out)
+
+
+def link(text, name, arg=None):
     args = {"name": name}
     if arg is not None:
         args["arg"] = arg
     href = "subl:sublime_tutor_action %s" % json.dumps(args)
-    klass = ' class="%s"' % cls if cls else ""
-    return "<a%s href='%s'>%s</a>" % (klass, attr(href), text)
+    return "<a href='%s'>%s</a>" % (attr(href), text)
 
 
-def caps_html(chords, size="hero"):
+# ----- components ------------------------------------------------------------------
+
+def pills(states):
+    """'done', 'now', 'right', 'wrong' or '' for each item."""
+    return "".join('<span class="pill %s"></span>' % s for s in states)
+
+
+def header(crumb, states=None):
+    """Where you are, and a progress bar of pills."""
+    bar = ""
+    if states is not None:
+        # The &nbsp; gives the row a line to sit on: empty blocks alone have no height
+        bar = '<div class="%s">%s%s</div>' % ("dense" if len(states) > 10 else "",
+                                             pills(states), NBSP)
+    return '<div class="header"><div class="crumb">%s</div>%s</div>' % (esc(crumb), bar)
+
+
+def title(text, kind=""):
+    return '<div class="title %s">%s</div>' % (kind, text)
+
+
+def lead(text):
+    return '<div class="lead">%s</div>' % text
+
+
+def section(text):
+    return '<div class="section">%s</div>' % esc(text)
+
+
+def paragraph(text, cls=""):
+    return '<div class="text %s">%s</div>' % (cls, text)
+
+
+def label(text):
+    return '<div class="label">%s</div>' % text
+
+
+def caps(chords, between=NBSP * 2):
     parts = []
     for i, chord in enumerate(chords):
         if i:
-            parts.append('<span class="then">then</span>')
-        parts.append("&nbsp;".join('<span class="cap">%s</span>' % esc(c) for c in chord))
-    return '<div class="keys %s">%s</div>' % (size, "&nbsp;".join(parts))
+            parts.append('<span class="then">%sthen%s</span>' % (NBSP * 2, NBSP * 2))
+        parts.append(between.join('<span class="cap">%s</span>' % esc(c) for c in chord))
+    return between.join(parts)
 
 
-def inline_caps(chords):
-    out = []
-    for chord in chords:
-        out.append("&nbsp;".join('<span class="cap">%s</span>' % esc(c) for c in chord))
-    return '<span class="tiny">%s</span>' % "&nbsp;&nbsp;".join(out)
+def keys(chords, size="lg"):
+    """The hero of the screen: the keys to press. size is lg or md."""
+    return '<div class="keys %s">%s</div>' % (size, caps(chords))
 
 
-def enter_cap(platform):
-    return '<span class="tiny"><span class="cap">%s</span></span>' % ENTER[platform]
+def small_keys(chords):
+    """Keys inside a line of text: drawn inline, so they sit centred on the line."""
+    return '<span class="sm">%s</span>' % caps(chords, NBSP * 3)
 
 
-def segments(states):
-    """A progress bar: one segment per item, 'done', 'now', 'right', 'wrong' or ''."""
-    return '<div class="bar">%s</div>' % "".join(
-        '<span class="seg %s">&nbsp;</span>' % s for s in states)
+def callout(kind, head, body=""):
+    """A message: kind is '' (neutral), 'success', 'warning' or 'danger'."""
+    return '<div class="callout %s"><span class="head">%s</span>%s</div>' % (
+        kind, head, (" " + body) if body else "")
+
+
+def card(title_html, body, primary=False):
+    return ('<div class="card%s"><div class="card-title">%s</div><div class="card-body">%s'
+            '</div></div>' % (" primary" if primary else "", title_html, body))
+
+
+def row(title_html, body, extra=""):
+    return ('<div class="row"><div class="row-title">%s</div><div class="row-body">%s</div>%s'
+            '</div>' % (title_html, body, extra))
+
+
+def item(name, value):
+    return '<div class="item"><span class="item-name">%s</span>%s</div>' % (esc(name), value)
+
+
+def item_list(items):
+    return '<div class="list">%s</div>' % "".join(items)
+
+
+def choice(index, body, state="", clickable=True):
+    inner = '<span class="num">%d</span>%s%s' % (index + 1, NBSP * 3, body)
+    return '<div class="choice %s">%s</div>' % (
+        state, link(inner, "answer", index) if clickable else inner)
+
+
+def code(lines):
+    return '<div class="code">%s</div>' % "".join(
+        "<div>%s</div>" % _code_text(line) for line in lines)
+
+
+def _cell(text, cls, width):
+    if len(text) > width:
+        text = text[:width - 1] + "…"
+    padded = text + " " * (width - len(text))
+    return '<span class="cell %s">%s</span>' % (cls, esc(padded).replace(" ", NBSP))
+
+
+def columns(cols, width, gap=3):
+    """Side-by-side text: cols is a list of (header_html, header_length, lines, marks).
+
+    marks maps a row to a class, or "all" to a class for every row.
+    """
+    rows = ["<div>%s</div>" % (NBSP * gap).join(
+        "%s%s" % (head, NBSP * max(0, width - head_len)) for head, head_len, _, _ in cols)]
+    for i in range(max(len(lines) for _, _, lines, _ in cols)):
+        cells = []
+        for _, _, lines, marks in cols:
+            text = lines[i] if i < len(lines) else ""
+            cells.append(_cell(text, marks.get(i, marks.get("all", "")), width))
+        rows.append("<div>%s</div>" % (NBSP * gap).join(cells))
+    return '<div class="code">%s</div>' % "".join(rows)
 
 
 def meter(fraction, pips=5):
     on = int(round(fraction * pips))
-    return "".join('<span class="meter%s">&nbsp;</span>' % (" on" if i < on else "")
+    return "".join('<span class="meter%s"></span>' % (" on" if i < on else "")
                    for i in range(pips))
 
 
-def code_block(lines, cur=None, new=(), gone=()):
-    rows = []
-    for i, line in enumerate(lines):
-        cls = "cur" if i == cur else "new" if i in new else "gone" if i in gone else ""
-        text = esc(line).replace(" ", "&nbsp;") or "&nbsp;"
-        rows.append('<div class="ln %s">%s</div>' % (cls, text))
-    return '<div class="code">%s</div>' % "".join(rows)
+def actions(platform, text, name):
+    """The way forward: a link, and the key that does the same."""
+    return '<div class="actions">%s%s<span class="hint">or press%s%s</span></div>' % (
+        link(text, name), NBSP * 3, NBSP, link(small_keys([[ENTER[platform]]]), name))
 
 
-# Sample lines for the before/after pictures
+def footer(*links):
+    return '<div class="footer">%s</div>' % (NBSP * 5).join(links)
+
+
+def page(body):
+    return '<body id="sublime-tutor"><style>%s</style>%s</body>' % (STYLESHEET, body)
+
+
+# ----- the before/after pictures ------------------------------------------------
+
 PICTURE = ["one", "two", "three", "four"]
-
-# Which lines each picture highlights: (before: cursor/gone rows, after: new/moved rows)
 PICTURE_MARKS = {
-    "add_line_after": ({"cur": [1]}, {"new": [2]}),
-    "add_line_before": ({"cur": [1]}, {"new": [1]}),
-    "duplicate_line": ({"cur": [1]}, {"new": [2]}),
-    "delete_line": ({"gone": [1]}, {}),
-    "swap_line_up": ({"cur": [1]}, {"new": [0]}),
-    "swap_line_down": ({"cur": [1]}, {"new": [2]}),
-    "join_lines": ({"cur": [1, 2]}, {"new": [1]}),
+    "add_line_after": ({1: "cur"}, {2: "new"}),
+    "add_line_before": ({1: "cur"}, {1: "new"}),
+    "duplicate_line": ({1: "cur"}, {2: "new"}),
+    "delete_line": ({1: "gone"}, {}),
+    "swap_line_up": ({1: "cur"}, {0: "new"}),
+    "swap_line_down": ({1: "cur"}, {2: "new"}),
+    "join_lines": ({1: "cur", 2: "cur"}, {1: "new"}),
 }
-CELL = 12  # characters per column
-
-
-def _cell(text, cls):
-    padded = text + " " * (CELL - len(text))
-    return '<span class="cell %s">%s</span>' % (cls, esc(padded).replace(" ", "&nbsp;"))
 
 
 def picture(skill_id):
@@ -192,244 +375,216 @@ def picture(skill_id):
     before = edits.Buffer(PICTURE, 1, 1)
     after = edits.apply(skill_id, before)
     marks_before, marks_after = PICTURE_MARKS[skill_id]
-
-    def cls(marks, i):
-        for name, rows in marks.items():
-            if i in rows:
-                return name
-        return ""
-    rows = ['<div class="ln">%s&nbsp;&nbsp;&nbsp;&nbsp;%s</div>' % (
-        _cell("Before", "label"), _cell("After", "label"))]
-    for i in range(max(len(before.lines), len(after.lines))):
-        left = _cell(before.lines[i], cls(marks_before, i)) if i < len(before.lines) \
-            else _cell("", "")
-        right = _cell(after.lines[i], cls(marks_after, i)) if i < len(after.lines) \
-            else _cell("", "")
-        arrow = "&nbsp;\u2192&nbsp;&nbsp;" if i == 1 else "&nbsp;&nbsp;&nbsp;&nbsp;"
-        rows.append('<div class="ln">%s%s%s</div>' % (left, arrow, right))
-    return '<div class="pics"><div class="code">%s</div></div>' % "".join(rows)
-
-
-def foot(*links):
-    return '<div class="foot">%s</div>' % "&nbsp;&nbsp;&nbsp;&nbsp;".join(links)
-
-
-def page(body):
-    return '<body id="sublime-tutor"><style>%s</style>%s</body>' % (CSS, body)
+    return columns([('<span class="cell label">Before</span>', 6, before.lines, marks_before),
+                    ('<span class="cell label">After</span>', 5, after.lines, marks_after)],
+                   width=11, gap=4)
 
 
 # ----- screens -----------------------------------------------------------------
 
 def render(coach):
-    screen = coach.screen
-    fn = SCREENS.get(screen, _home)
-    return page(fn(coach))
+    return page(SCREENS.get(coach.screen, _home)(coach))
 
 
 def _platform(coach):
     return coach.shortcuts.platform
 
 
+def _enter(coach):
+    return small_keys([[ENTER[_platform(coach)]]])
+
+
+def _track_name(coach):
+    for key, name, _ in drills.TRACKS:
+        if key == coach.track:
+            return name
+    return ""
+
+
+def _welcome(coach):
+    out = [title("What do you work on most?"),
+           lead("Exercises use real files from that kind of work, so what you practise is what "
+                "you do every day. You can change it any time."),
+           '<div class="choices">']
+    for i, (_, name, about) in enumerate(drills.TRACKS):
+        out.append(choice(i, '<span class="strong">%s</span>%s<span class="hint">%s</span>' % (
+            esc(name), NBSP * 2, rich(about))))
+    out.append("</div>")
+    out.append(paragraph("Press 1 to 4, or click one.", "muted small"))
+    return "".join(out)
+
+
 def _home(coach):
     p = coach.progress
-    out = ['<p class="crumb">Sublime Tutor</p>',
-           '<h1>Learn Sublime Text by pressing the keys.</h1>',
-           '<p class="lead muted">Short exercises on real text. The coach watches, tells you how '
-           'it went, and brings each shortcut back until it sticks.</p>']
+    out = [title("Learn Sublime Text by pressing the keys."),
+           lead("Short exercises on real files. The coach watches what you do, tells you how it "
+                "went, and brings each shortcut back until it sticks.")]
     resume = coach._resume_point()
     if resume:
         ch = course.chapter(resume["chapter"])
         where = {"quiz": "the quiz", "challenge": "the challenge"}.get(
-            resume.get("phase"),
-            "step %d of %d" % (resume.get("step", 0) + 1, len(ch.skills)))
-        out.append('<div class="row main"><div>%s</div><div class="muted small">Chapter %d, %s. '
-                   'Press %s to carry on.</div></div>' % (
-                       link("Continue " + esc(ch.title), "continue", cls="title"), ch.number,
-                       where, enter_cap(_platform(coach))))
+            resume.get("phase"), "step %d of %d" % (resume.get("step", 0) + 1, len(ch.skills)))
+        out.append(card(link("Continue " + esc(ch.title), "continue"),
+                        "Chapter %d, %s. Press %s to carry on." % (ch.number, where,
+                                                                  _enter(coach)),
+                        primary=True))
     due = leitner.due(p, p["chapters_done"], coach.day)
-    learnt = coach.learnt_skills()
-    if learnt:
-        out.append('<div class="row%s"><div>%s</div><div class="muted small">%s</div></div>' % (
-            " main" if due and not resume else "",
-            link("Review", "review", cls="title"),
-            ("%d question%s due. Recalling a shortcut just before you'd forget it is what makes "
-             "it stick." % (len(due), "" if len(due) == 1 else "s")) if due else
-            "Nothing due right now. Come back tomorrow."))
-        out.append('<div class="row"><div>%s</div><div class="muted small">Endless questions on '
-                   'what you have learnt, your weakest shortcuts first.</div></div>'
-                   % link("Practice", "practice", cls="title"))
-    out.append("<h2>Chapters</h2>")
+    if coach.learnt_skills():
+        review = ("%d question%s due. Recalling a shortcut just before you'd forget it is what "
+                  "makes it stick." % (len(due), "" if len(due) == 1 else "s")) if due else \
+            "Nothing due right now. Come back tomorrow."
+        if due and not resume:
+            out.append(card(link("Review", "review"), review, primary=True))
+        else:
+            out.append(row(link("Review", "review"), review))
+        out.append(row(link("Practice", "practice"),
+                       "Endless questions on what you have learnt, your weakest shortcuts first."))
+    out.append(section("Chapters"))
     for ch in course.CHAPTERS:
         record = p["chapters"].get(ch.id, {})
-        status = ""
+        extra = ""
         if record.get("done"):
             strengths = [leitner.strength(p, s.id, questions.FORMATS) for s in ch.skills]
-            status = '<div class="small" style="margin-top: 0.3rem;">%s <span class="muted">' \
-                     'Strength</span></div>' % meter(sum(strengths) / len(strengths), 10)
-        out.append('<div class="row"><div><span class="n">%d&nbsp;&nbsp;</span>%s <span class="muted small">'
-                   '%d shortcuts, about %d minutes</span></div><div class="muted small">%s</div>%s'
-                   '</div>' % (ch.number, link(esc(ch.title), "chapter", ch.id, cls="title"),
-                               len(ch.skills), ch.minutes, esc(ch.summary), status))
-    for i, (title, summary) in enumerate(course.UPCOMING):
-        out.append('<div class="row later"><div><span class="n">%d&nbsp;&nbsp;</span><span class="title">%s'
-                   '</span> <span class="small">Coming soon</span></div><div class="small">%s</div>'
-                   '</div>' % (len(course.CHAPTERS) + i + 1, esc(title), esc(summary)))
+            extra = '<div class="row-body">%s%sStrength</div>' % (
+                meter(sum(strengths) / len(strengths), 10), NBSP * 2)
+        out.append(row('<span class="num">%d</span>%s%s%s<span class="hint">%d shortcuts, '
+                       'about %d minutes</span>' % (
+                           ch.number, NBSP * 3, link(esc(ch.title), "chapter", ch.id), NBSP * 3,
+                           len(ch.skills), ch.minutes),
+                       esc(ch.summary), extra))
+    out.append(section("Coming next"))
+    for i, (name, summary) in enumerate(course.UPCOMING):
+        out.append(paragraph('%d%s<span class="strong">%s</span>%s%s' % (
+            len(course.CHAPTERS) + i + 1, NBSP * 3, esc(name), NBSP * 2, esc(summary)),
+            "muted small"))
     stats = p["stats"]
     total = stats["keyboard"] + stats["other"]
-    if total >= 5:
-        out.append('<p class="muted small" style="margin-top: 1rem;">%d%% of your exercises done '
-                   'with the keyboard.</p>' % round(100.0 * stats["keyboard"] / total))
+    keyboard = ("%d%% of your exercises done with the keyboard. " % round(
+        100.0 * stats["keyboard"] / total)) if total >= 5 else ""
+    out.append(footer("%sExercises use %s files. %s" % (
+        esc(keyboard), esc(_track_name(coach)), link("Change", "track"))))
     return "".join(out)
 
 
 def _intro(coach):
     ch = coach.chapter
-    platform = _platform(coach)
-    out = ['<p class="crumb">Chapter %d</p>' % ch.number,
-           '<div class="big">%s</div>' % esc(ch.title),
-           '<p class="lead" style="margin-top: 0.6rem;">%s</p>' % esc(ch.summary)]
-    out.extend("<p>%s</p>" % esc(t) for t in ch.intro)
-    out.append("<h2>You'll learn</h2>")
-    for s in ch.skills:
-        out.append('<div class="skill"><span class="name">%s</span>%s</div>' % (
-            esc(s.title), inline_caps(coach.shortcuts.caps(s.id))))
-    out.append('<p class="muted small" style="margin-top: 1rem;">Then a quiz and a short '
-               'challenge. About %d minutes.</p>' % ch.minutes)
-    out.append('<div class="go">%s <span class="muted small">or press %s</span></div>' % (
-        link("Start", "next"), enter_cap(platform)))
-    out.append(foot(link("Home", "home")))
+    out = [header("Chapter %d" % ch.number),
+           title(esc(ch.title), "display"),
+           lead(esc(ch.summary))]
+    out.extend(paragraph(esc(t)) for t in ch.intro)
+    out.append(section("You'll learn"))
+    out.append(item_list([item(s.title, small_keys(coach.shortcuts.caps(s.id)))
+                          for s in ch.skills]))
+    out.append(paragraph("Then a quiz and a short challenge. About %d minutes." % ch.minutes,
+                         "muted small"))
+    out.append(actions(_platform(coach), "Start", "next"))
+    out.append(footer(link("Home", "home")))
     return "".join(out)
 
 
-def _step_bar(coach):
-    n = len(coach.chapter.skills)
+def _step_states(coach):
     states = []
-    for i in range(n):
-        states.append("done" if i < coach.step_index or (i == coach.step_index and coach.step_done)
-                      else "now" if i == coach.step_index else "")
-    return segments(states + ["", ""])
+    for i in range(len(coach.chapter.skills)):
+        done = i < coach.step_index or (i == coach.step_index and coach.step_done)
+        states.append("done" if done else "now" if i == coach.step_index else "")
+    return states + ["", ""]
 
 
-def _feedback(coach, expected_skill=None):
+def _feedback(coach):
     fb = coach.feedback
-    platform = _platform(coach)
     if not fb:
         return ""
     kind = fb["kind"]
-    if kind == "good":
-        how = ""
-        if fb.get("keyed") is True:
-            how = " With the keyboard."
-        elif fb.get("keyed") is False:
-            how = " Next time, try it with the keys."
-        return ""  if coach.screen == "step" and not how else \
-            '<div class="note good"><span class="head">Done.</span>%s</div>' % esc(how)
+    undo = small_keys(coach.shortcuts.caps(UNDO))
     if kind == "hand":
-        return ('<div class="note warn"><span class="head">Right result, but by hand.</span> '
-                'The point is the shortcut: %s and try it with the keys.</div>'
-                % link("reset the text", "reset"))
-    if kind == "progress":
-        left = fb.get("left")
-        if left:
-            return ('<div class="note"><span class="head">Good, keep going.</span> %d more.</div>'
-                    % left)
-        return ""
+        return callout("warning", "Right result, but by hand.",
+                       "The point is the shortcut: %s and try it with the keys."
+                       % link("reset the file", "reset"))
+    if kind == "progress" and fb.get("left"):
+        return callout("", "Good, keep going.", "%d more." % fb["left"])
     if kind == "wrong":
         other, _ = course.skill(fb["skill"])
-        undo = coach.shortcuts.caps(UNDO)
-        return ('<div class="note bad"><span class="head">That was %s.</span> Press %s to undo '
-                'it, then try again.</div>' % (esc(other.title.lower()), inline_caps(undo)))
+        return callout("danger", "That was %s." % esc(other.title.lower()),
+                       "Press %s to undo it, then try again." % undo)
     if kind == "off":
-        undo = coach.shortcuts.caps(UNDO)
-        return ('<div class="note"><span class="head">Not quite.</span> Press %s to undo, or %s.'
-                '</div>' % (inline_caps(undo), link("reset the text", "reset")))
-    if kind == "hint":
-        return ""
+        return callout("", "Not quite.", "Press %s to undo, or %s." % (
+            undo, link("reset the file", "reset")))
     return ""
 
 
 def _done_line(fb, done, after=""):
-    """'Line added in 1.4 s, with the keyboard. New best!' and what's next."""
+    """('Nice.', 'Line added in 1.4 s, with the keyboard. New best!')"""
     fb = fb or {}
-    parts = ['<span class="head">%s</span>' % esc(fb.get("praise") or done + ".")]
-    timing = ""
+    body = []
     if fb.get("seconds") is not None:
-        timing = " %s in %.1f s" % (esc(done), fb["seconds"])
-        if fb.get("keyed") is True:
-            timing += ", with the keyboard"
-        timing += "."
-    parts.append(timing)
+        body.append("%s in %.1f s%s." % (esc(done), fb["seconds"],
+                                         ", with the keyboard" if fb.get("keyed") else ""))
     if fb.get("best"):
-        parts.append(' <span class="best">New best!</span>')
+        body.append('<span class="accent">New best!</span>')
     if after:
-        parts.append(" " + esc(after))
-    return "".join(parts)
+        body.append(esc(after))
+    return esc(fb.get("praise") or done + "."), " ".join(body)
 
 
 def _step(coach):
     s = coach.skill
     ch = coach.chapter
-    platform = _platform(coach)
-    caps = coach.shortcuts.caps(s.id)
-    out = ['<p class="crumb">%s, step %d of %d</p>' % (esc(ch.title), coach.step_index + 1,
-                                                        len(ch.skills)),
-           _step_bar(coach),
-           "<h1>%s</h1>" % esc(s.title),
-           '<p class="lead">%s</p>' % esc(s.action)]
+    chords = coach.shortcuts.caps(s.id)
+    out = [header("%s, step %d of %d" % (ch.title, coach.step_index + 1, len(ch.skills)),
+                  _step_states(coach)),
+           title(esc(s.title)),
+           lead(esc(s.action))]
     if coach.step_done:
-        out.append(caps_html(caps, "mid"))
         fb = coach.feedback or {}
         last = (" in %.1f s" % fb["seconds"]) if fb.get("seconds") is not None else ""
-        out.append('<div class="note good"><span class="head">Three for three.</span> '
-                   'The last one from memory%s%s.%s</div>' % (
-                       last, "" if not coach.hinted else ", with the keys shown",
-                       ' <span class="best">New best!</span>' if fb.get("best") else ""))
-        out.append("<h2>Why it's worth it</h2><p>%s</p>" % esc(s.why))
-        out.append("<h2>A good habit</h2><p>%s</p>" % esc(s.habit))
-        out.append('<div class="go">%s <span class="muted small">or press %s</span></div>' % (
-            link("Next", "next"), enter_cap(platform)))
-        out.append(foot(link("Home", "home")))
+        out.append(keys(chords, "md"))
+        out.append(callout("success", "Three for three.", "The last one from memory%s%s.%s" % (
+            last, ", with the keys shown" if coach.hinted else "",
+            ' <span class="accent">New best!</span>' if fb.get("best") else "")))
+        out.append(section("Why it's worth it"))
+        out.append(paragraph(esc(s.why)))
+        out.append(section("A good habit"))
+        out.append(paragraph(esc(s.habit)))
+        out.append(actions(_platform(coach), "Next", "next"))
+        out.append(footer(link("Home", "home")))
         return "".join(out)
     out.append(picture(s.id))
+    states = ["done" if i < coach.rep or (i == coach.rep and coach.rep_done) else
+              "now" if i == coach.rep else "" for i in range(3)]
+    out.append(label('<span class="small-pills">%s</span>%sExercise %d of 3' % (
+        pills(states), NBSP, coach.rep + 1)))
+    out.append(paragraph(rich(coach.drill.task), "task"))
     if coach.rep == 0:
-        out.append(caps_html(caps, "hero"))
-    elif coach.rep == 1:
-        out.append(caps_html(caps, "mid"))
-    elif coach.hinted:
-        out.append(caps_html(caps, "mid"))
+        out.append(keys(chords, "lg"))
+    elif coach.rep == 1 or coach.hinted:
+        out.append(keys(chords, "md"))
     else:
-        out.append('<div class="note"><span class="head">From memory now.</span> Press the keys '
-                   'without looking. Stuck? %s, or %s.</div>' % (
-                       link("A memory hook", "hook"), link("show the keys", "hint")))
-    if getattr(coach, "show_hook", False) and coach.rep == 2 and not coach.hinted:
-        out.append('<p class="muted">%s</p>' % esc(s.hint))
-    dots = "".join("●" if i < coach.rep or (i == coach.rep and coach.rep_done) else
-                   "○" for i in range(3))
-    out.append('<p class="reps">Exercise %d of 3 &nbsp;%s</p>' % (coach.rep + 1, dots))
-    out.append('<p class="task">%s</p>' % esc(coach.drill.task))
+        hook = ('<br><span class="muted">%s</span>' % esc(s.hint)) \
+            if getattr(coach, "show_hook", False) else ""
+        out.append(callout("", "From memory now.",
+                           "Press the keys without looking. Stuck? %s, or %s.%s" % (
+                               link("Get a memory hook", "hook"),
+                               link("show the keys", "hint"), hook)))
     if coach.rep_done:
-        out.append('<div class="note good">%s</div>' % _done_line(coach.feedback, s.done,
-                                                               "Here comes the next one."))
+        head, body = _done_line(coach.feedback, s.done, "Here comes the next one.")
+        out.append(callout("success", head, body))
     else:
         out.append(_feedback(coach))
-    out.append(foot(link("Reset", "reset"), link("Skip", "skip"), link("Home", "home")))
+    out.append(footer(link("Reset", "reset"), link("Skip", "skip"), link("Home", "home")))
     return "".join(out)
 
 
-def _runner_title(coach):
+def _runner_crumb(coach):
     r = coach.runner
-    kind = r["kind"]
     n, i = len(r["items"]), r["index"] + 1
-    if kind == "warmup":
-        return "Warm-up from earlier chapters, %d of %d" % (i, n)
-    if kind == "quiz":
-        return "%s quiz, question %d of %d" % (coach.chapter.title, i, n)
-    if kind == "review":
-        return "Review, question %d of %d" % (i, n)
-    return "Practice, question %d" % i
+    return {"warmup": "Warm-up from earlier chapters, %d of %d" % (i, n),
+            "quiz": "%s quiz, question %d of %d" % (
+                coach.chapter.title if coach.chapter else "", i, n),
+            "review": "Review, question %d of %d" % (i, n)}.get(r["kind"],
+                                                             "Practice, question %d" % i)
 
 
-def _runner_bar(coach):
+def _runner_states(coach):
     r = coach.runner
     states = []
     for i in range(len(r["items"])):
@@ -437,166 +592,159 @@ def _runner_bar(coach):
             states.append("right" if r["results"][i][1] else "wrong")
         else:
             states.append("now" if i == r["index"] else "")
-    return segments(states)
+    return states
 
 
 def _streak(coach):
     n = coach.runner["streak"]
-    return ' <span class="streak">%d in a row.</span>' % n if n >= 3 else ""
+    return ' <span class="accent">%d in a row.</span>' % n if n >= 3 else ""
+
+
+def _predict_choices(q, answered):
+    """Four results in two panels of two, side by side."""
+    width = max(max(len(line) for line in c["lines"]) for c in q.choices) + 1
+    width = min(max(width, 8), 26)
+    panels = []
+    for pair in ((0, 1), (2, 3)):
+        cols = []
+        for i in pair:
+            state = ""
+            if answered:
+                state = "right" if i == q.correct else \
+                    "wrong" if i == answered["chosen"] else "dim"
+            head = '<span class="num">%d</span>' % (i + 1)
+            cols.append((head if answered else link(head, "answer", i), 1,
+                         q.choices[i]["lines"], {"all": state}))
+        panels.append(columns(cols, width, gap=4))
+    return "".join(panels)
 
 
 def _runner(coach):
     q = coach.question
-    platform = _platform(coach)
-    out = ['<p class="crumb">%s</p>' % esc(_runner_title(coach)), _runner_bar(coach)]
     answered = coach.answered
+    out = [header(_runner_crumb(coach), _runner_states(coach))]
     if q.format == "do":
-        out.append("<h1>Show me</h1>")
-        out.append('<p class="task">%s</p>' % esc(q.prompt))
+        out.append(title("Show me", "question"))
+        out.append(paragraph(rich(q.prompt), "task"))
         if coach.hinted or answered:
-            out.append(caps_html(coach.shortcuts.caps(q.skill), "mid"))
+            out.append(keys(coach.shortcuts.caps(q.skill), "md"))
         if not answered:
-            out.append('<p class="muted">The outlined text is in the practice file. Use the '
-                       'shortcut, no menus. %s</p>' % link("Show the keys", "hint"))
+            out.append(paragraph("The file is open on the left. Use the shortcut, no menus. %s"
+                                 % link("Show the keys", "hint"), "muted"))
             out.append(_feedback(coach))
-        else:
+        elif answered["correct"]:
             sk, _ = course.skill(q.skill)
-            if answered["correct"]:
-                out.append('<div class="note good">%s%s</div>' % (
-                    _done_line(dict(coach.feedback or {}, praise="Right."), sk.done),
-                    _streak(coach)))
-            else:
-                out.append('<div class="note warn"><span class="head">Done, with the keys shown.'
-                           '</span> It comes back soon, so you can try it from memory.</div>')
-    else:
-        out.append("<h1>%s</h1>" % esc(q.prompt))
-        if q.format == "action":
-            out.append(caps_html(coach.shortcuts.caps(q.skill), "hero"))
-        if q.format == "predict":
-            out.append(caps_html(coach.shortcuts.caps(q.skill), "mid"))
-            out.append('<p class="muted small">The text before is in the practice file.</p>')
-        grid = q.format == "predict"
-        out.append('<div class="%s">' % ("grid" if grid else "list"))
-        for i, choice in enumerate(q.choices):
-            cls = ""
-            if answered:
-                if i == q.correct:
-                    cls = "right"
-                elif i == answered["chosen"]:
-                    cls = "wrong"
-                else:
-                    cls = "dim"
-            if "caps" in choice:
-                body = inline_caps(choice["caps"])
-            elif "lines" in choice:
-                body = code_block(choice["lines"])
-            else:
-                body = esc(choice["text"])
-            label = '<span class="num">%d&nbsp;&nbsp;</span>' % (i + 1)
-            inner = label + body if answered else link(label + body, "answer", i)
-            out.append('<div class="choice %s">%s</div>' % (cls, inner))
-        out.append("</div>")
-        if not answered:
-            out.append('<p class="muted small">Press 1 to 4, or click an answer.</p>')
+            head, body = _done_line(dict(coach.feedback or {}, praise="Right."), sk.done)
+            out.append(callout("success", head, body + _streak(coach)))
         else:
-            if answered["correct"]:
-                out.append('<div class="note good"><span class="head">Right.</span> %s%s</div>'
-                           % (esc(q.explain), _streak(coach)))
-            else:
-                out.append('<div class="note bad"><span class="head">Not this time.</span> %s'
-                           ' It comes back soon.</div>' % esc(q.explain))
+            out.append(callout("warning", "Done, with the keys shown.",
+                               "It comes back soon, so you can try it from memory."))
+    else:
+        out.append(title(esc(q.prompt), "question"))
+        if q.format in ("action", "predict"):
+            out.append(keys(coach.shortcuts.caps(q.skill),
+                            "lg" if q.format == "action" else "md"))
+        if q.format == "predict":
+            out.append(_predict_choices(q, answered))
+        else:
+            out.append('<div class="choices">')
+            for i, c in enumerate(q.choices):
+                state = ""
+                if answered:
+                    state = "right" if i == q.correct else \
+                        "wrong" if i == answered["chosen"] else "dim"
+                body = small_keys(c["caps"]) if "caps" in c else esc(c["text"])
+                out.append(choice(i, body, state, clickable=not answered))
+            out.append("</div>")
+        if not answered:
+            out.append(paragraph("Press 1 to 4, or click an answer.", "muted small"))
+        elif answered["correct"]:
+            out.append(callout("success", "Right.", esc(q.explain) + _streak(coach)))
+        else:
+            out.append(callout("danger", "Not this time.",
+                               "%s It comes back soon." % esc(q.explain)))
     if answered:
-        out.append('<div class="go">%s <span class="muted small">or press %s</span></div>' % (
-            link("Next", "next"), enter_cap(platform)))
-    out.append(foot(link("Skip", "skip"), link("Home", "home")))
+        out.append(actions(_platform(coach), "Next", "next"))
+    out.append(footer(link("Skip", "skip"), link("Home", "home")))
     return "".join(out)
 
 
 def _challenge(coach):
     ch = coach.challenge
-    platform = _platform(coach)
-    out = ['<p class="crumb">%s, challenge</p>' % esc(coach.chapter.title),
-           "<h1>Tidy this up</h1>",
-           '<p class="lead">Make the practice file look like this, using the shortcuts from this '
-           'chapter.</p>',
-           code_block(ch["target"].lines)]
-    out.append("<h2>What needs doing</h2>")
-    out.extend('<p class="muted">%s</p>' % esc(t) for t in ch["tasks"])
+    out = [header("%s, challenge" % coach.chapter.title),
+           title("Tidy up %s" % rich(drills.code(ch["file"]))),
+           lead("Make the file on the left look like this, with the shortcuts from this "
+                "chapter."),
+           code(ch["target"].lines),
+           section("What needs doing")]
+    out.extend(paragraph(rich(t), "muted") for t in ch["tasks"])
     if coach.challenge_done:
         par = ch["par"]
         verdict = ("right on par" if coach.used == par else
                    "under par" if coach.used < par else "par is %d" % par)
-        out.append('<div class="note good"><span class="head">Tidy.</span> %d shortcuts, %s.'
-                   '</div>' % (coach.used, verdict))
-        out.append('<div class="go">%s <span class="muted small">or press %s</span></div>' % (
-            link("See how you did", "next"), enter_cap(platform)))
+        out.append(callout("success", "Tidy.", "%d shortcuts, %s." % (coach.used, verdict)))
+        out.append(actions(_platform(coach), "See how you did", "next"))
     else:
-        out.append('<p class="muted small" style="margin-top: 1rem;">Shortcuts used: %d. Par is '
-                   '%d.</p>' % (coach.used, ch["par"]))
-    out.append(foot(link("Reset", "reset"), link("Skip", "skip"), link("Home", "home")))
+        out.append(paragraph("Shortcuts used: %d. Par is %d." % (coach.used, ch["par"]),
+                             "muted small"))
+    out.append(footer(link("Reset", "reset"), link("Skip", "skip"), link("Home", "home")))
     return "".join(out)
 
 
 def _summary(coach):
     ch = coach.chapter
     p = coach.progress
-    platform = _platform(coach)
     record = p["chapters"].get(ch.id, {})
-    out = ['<p class="crumb">Chapter %d done</p>' % ch.number,
-           '<div class="big">%d of %d</div>' % (record.get("right", 0), record.get("asked", 0)),
-           '<p class="lead muted">quiz questions right</p>',
-           "<h2>Your shortcuts</h2>"]
-    for s in ch.skills:
-        out.append('<div class="skill"><span class="name">%s</span>%s &nbsp;%s</div>' % (
-            esc(s.title), meter(leitner.strength(p, s.id, questions.FORMATS)),
-            inline_caps(coach.shortcuts.caps(s.id))))
+    out = [header("Chapter %d done" % ch.number),
+           title("%d of %d" % (record.get("right", 0), record.get("asked", 0)), "display"),
+           lead("quiz questions right"),
+           section("How well you know them"),
+           item_list([item(s.title, meter(leitner.strength(p, s.id, questions.FORMATS)))
+                      for s in ch.skills])]
     soon = len(leitner.due(p, p["chapters_done"], coach.day + 1))
-    out.append("<h2>What happens next</h2>")
-    out.append("<p>%d question%s come%s back tomorrow, the ones you're least sure of first. Each "
-               "time you get one right, it waits longer before it comes back.</p>" % (
-                   soon, "" if soon == 1 else "s", "s" if soon == 1 else ""))
-    out.append('<p>Now take a five-minute break. Stepping away lets the new shortcuts settle; '
-               'they stick better than if you rush on.</p>')
-    out.append('<div class="go">%s <span class="muted small">or press %s</span></div>' % (
-        link("Home", "next"), enter_cap(platform)))
+    out.append(section("What happens next"))
+    out.append(paragraph("%d question%s come%s back tomorrow, the ones you're least sure of "
+                         "first. Each time you get one right, it waits longer before it comes "
+                         "back." % (soon, "" if soon == 1 else "s", "s" if soon == 1 else "")))
+    out.append(paragraph("Now take a five-minute break. Stepping away lets the new shortcuts "
+                         "settle, and they stick better than if you rush on."))
+    out.append(actions(_platform(coach), "Home", "next"))
     return "".join(out)
 
 
-def _message(title, text, go="Home"):
+def _message(heading, text, go="Home"):
     def draw(coach):
-        return ('<h1>%s</h1><p class="lead">%s</p><div class="go">%s <span class="muted small">'
-                'or press %s</span></div>' % (esc(title), esc(text), link(go, "next"),
-                                              enter_cap(_platform(coach))))
+        return title(esc(heading)) + lead(esc(text)) + actions(_platform(coach), go, "next")
     return draw
 
 
+# ----- the practice file's message ------------------------------------------------
+
 PLACEHOLDER_CSS = """
 body { margin: 0; padding: 0; font-family: system; color: var(--foreground); }
-.box { padding: 3.2rem 2.2rem; }
-.say { font-size: 1.25rem; color: color(var(--foreground) alpha(0.6)); }
-.cap { font-family: system; font-weight: bold; font-size: 1.05rem; padding: 0.25rem 0.6rem;
-       border-radius: 0.4rem; color: var(--foreground);
-       background-color: color(var(--background) blend(var(--foreground) 84%));
-       border-bottom: 0.18rem solid color(var(--background) blend(var(--foreground) 62%)); }
+.box { padding: 3rem 2.25rem; line-height: 2.2; }
+.say { font-size: 1.2rem; color: color(var(--foreground) alpha(0.6)); }
+.cap { display: inline; font-family: system; font-weight: bold; font-size: 1.05rem;
+       padding: 0.2rem 0.6rem; border-radius: 0.38rem; color: var(--foreground);
+       background-color: color(var(--background) blend(var(--foreground) 86%));
+       border-bottom: 0.16rem solid color(var(--background) blend(var(--foreground) 66%)); }
 """
 
 
 def _cap(text):
-    return '<span class="cap">%s</span>' % esc(text)
+    return '%s<span class="cap">%s</span>%s' % (NBSP, esc(text), NBSP)
 
 
 def placeholder(coach, phase):
     """What the empty practice file says, so the left side always helps."""
     enter = _cap(ENTER[_platform(coach)])
     if phase == "answer":
-        text = "Answer in the coach: press %s %s %s or %s" % (_cap("1"), _cap("2"), _cap("3"),
-                                                              _cap("4"))
+        text = "Answer in the coach: press%s" % "".join(_cap(n) for n in "1234")
     elif coach.screen == "home":
-        resume = coach._resume_point()
-        text = "Press %s to %s" % (enter, "carry on where you left off" if resume else
-                                   "start chapter 1")
+        text = "Press%sto %s" % (enter, "carry on where you left off"
+                                 if coach._resume_point() else "start chapter 1")
     elif phase == "next":
-        text = "Press %s to go on" % enter
+        text = "Press%sto go on" % enter
     else:
         text = "The coach is on the right."
     return ('<body id="sublime-tutor-message"><style>%s</style><div class="box">'
@@ -604,6 +752,7 @@ def placeholder(coach, phase):
 
 
 SCREENS = {
+    "welcome": _welcome,
     "home": _home,
     "intro": _intro,
     "step": _step,
@@ -615,7 +764,7 @@ SCREENS = {
     "summary": _summary,
     "review_done": _message("Review done", "Everything due is reviewed. The ones you missed come "
                             "back first next time."),
-    "nothing_due": _message("Nothing to review", "You're all caught up. Practice instead, or "
+    "nothing_due": _message("Nothing to review", "You're all caught up. Practise instead, or "
                             "come back tomorrow."),
     "nothing_learnt": _message("Nothing to practise yet", "Finish a chapter first, then practise "
                                "its shortcuts here."),

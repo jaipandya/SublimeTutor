@@ -63,10 +63,11 @@ class EditTests(unittest.TestCase):
 class DrillTests(unittest.TestCase):
 
     def every_drill(self):
-        for skill_id in drills.GENERATORS:
-            for seed in SEEDS:
-                for level in range(3):
-                    yield drills.generate(skill_id, seed, level)
+        for track, _, _ in drills.TRACKS:
+            for skill_id in drills.GENERATORS:
+                for seed in range(120):
+                    for level in range(3):
+                        yield drills.generate(skill_id, seed, level, track)
 
     def test_every_drill_is_solved_by_its_shortcut(self):
         for d in self.every_drill():
@@ -95,9 +96,40 @@ class DrillTests(unittest.TestCase):
         self.assertEqual(a.start, b.start)
 
     def test_there_is_plenty_of_variety(self):
-        for skill_id in drills.GENERATORS:
-            texts = {drills.generate(skill_id, seed).start.text() for seed in SEEDS}
-            self.assertGreater(len(texts), 150, skill_id)
+        for track, _, _ in drills.TRACKS:
+            for skill_id in drills.GENERATORS:
+                texts = {drills.generate(skill_id, seed, 1, track).start.text() for seed in SEEDS}
+                # Lines in a fixed order allow fewer variations than lists do
+                least = 60 if skill_id.startswith("swap") else 120
+                self.assertGreater(len(texts), least, (track, skill_id))
+
+    def test_files_match_the_kind_of_work(self):
+        for track in ("python", "web", "ops"):
+            files = {drills.generate(s, seed, 0, track).file
+                     for s in drills.GENERATORS for seed in range(60)}
+            allowed = {k.file for k in drills.KITS if track in k.tracks}
+            self.assertLessEqual(files, allowed, track)
+            self.assertGreaterEqual(len(files), 4, track)
+
+    def test_every_kit_line_is_unique_and_tidy(self):
+        for kit in drills.KITS:
+            parts = [("pool", kit.pool), ("debug", kit.debug)] + \
+                [("ordered", seq) for seq in kit.ordered]
+            for part, lines in parts:
+                self.assertEqual(len(lines), len(set(lines)), (kit.file, part))
+                if part == "ordered":
+                    self.assertGreaterEqual(len(lines), 4, kit.file)
+                for line in lines:
+                    self.assertEqual(line, line.strip(), (kit.file, line))
+            self.assertIn(kit.syntax, drills.SYNTAX.values())
+            if kit.ordered:
+                self.assertTrue(kit.what, kit.file)
+
+    def test_tasks_name_the_line(self):
+        for skill_id in ("add_line_after", "add_line_before", "duplicate_line"):
+            for seed in range(50):
+                d = drills.generate(skill_id, seed)
+                self.assertIn("`%s`" % d.start.lines[d.start.row], d.task)
 
     def test_every_chapter_skill_has_a_generator_and_a_simulator(self):
         for skill_id in SKILLS:
@@ -109,6 +141,9 @@ class DrillTests(unittest.TestCase):
         wrong = edits.delete_line(d.start)
         self.assertEqual(drills.wrong_turn(d, wrong, SKILLS), "delete_line")
 
+    def test_tracks_are_offered_in_order(self):
+        self.assertEqual([t[0] for t in drills.TRACKS], ["python", "web", "ops", "mix"])
+
 
 class QuestionTests(unittest.TestCase):
 
@@ -116,9 +151,10 @@ class QuestionTests(unittest.TestCase):
         for platform in keys.PLATFORMS:
             shortcuts = keys.Shortcuts(TABLE, platform)
             for skill_id in SKILLS:
-                for seed in range(60):
+                for seed in range(40):
+                    track = drills.TRACKS[seed % 4][0]
                     yield platform, questions.make(questions.item_id(skill_id, fmt), shortcuts,
-                                                   SKILLS, seed)
+                                                   SKILLS, seed, track)
 
     def test_keys_questions_have_exactly_one_right_answer(self):
         for platform, q in self.every_question("keys"):
@@ -222,10 +258,13 @@ class StoreTests(unittest.TestCase):
 class Player:
     """Plays the coach the way the plugin does: effects in, commands out."""
 
-    def __init__(self, platform="osx", progress=None, seed=1, day=740000):
+    def __init__(self, platform="osx", progress=None, seed=1, day=740000, track="mix"):
         self.sc = keys.Shortcuts(TABLE, platform)
         self.time = [0.0]
-        self.coach = flow.Coach(progress or store.fresh(), self.sc, day, seed=seed,
+        if progress is None:
+            progress = store.fresh()
+            progress["track"] = track
+        self.coach = flow.Coach(progress, self.sc, day, seed=seed,
                                 clock=lambda: self.time[0])
         self.buf = None
         self.phases = []
@@ -309,6 +348,27 @@ class FlowTests(unittest.TestCase):
                 self.assertIsNone(c.progress["resume"])
                 p.act("next")
                 self.assertEqual(c.screen, "home")
+
+    def test_first_start_asks_what_you_work_on(self):
+        p = Player(progress=store.fresh())
+        self.assertEqual(p.coach.screen, "welcome")
+        self.assertEqual(p.phases[-1], "answer")
+        p.act("answer", 2)
+        self.assertEqual(p.coach.progress["track"], "ops")
+        self.assertEqual(p.coach.screen, "home")
+        p.act("track")
+        self.assertEqual(p.coach.screen, "welcome")
+        p.act("answer", 0)
+        self.assertEqual(p.coach.track, "python")
+
+    def test_exercises_come_from_your_kind_of_work(self):
+        p = Player(track="ops")
+        p.act("chapter", "lines")
+        p.act("next")
+        ops_files = {k.file for k in drills.KITS if "ops" in k.tracks}
+        for _ in range(3):
+            self.assertIn(p.coach.drill.file, ops_files)
+            p.press(p.coach.drill.skill, p.coach.drill.times)
 
     def test_three_exercises_per_step_with_fading_keys(self):
         p = Player()
@@ -460,7 +520,7 @@ class FlowTests(unittest.TestCase):
 
     def test_challenges_are_solvable(self):
         for seed in SEEDS:
-            ch = flow.make_challenge(random.Random(seed))
+            ch = flow.make_challenge(random.Random(seed), drills.TRACKS[seed % 4][0])
             b = ch["start"].copy()
             self.assertFalse(b.same_text(ch["target"]))
             for row, skill_id in ch["fixes"]:
@@ -473,9 +533,10 @@ class RenderTests(unittest.TestCase):
 
     def screens(self, platform):
         """Every screen the coach can show, rendered."""
+        welcome = Player(platform, progress=store.fresh())
         p = Player(platform)
         c = p.coach
-        out = [("home", render.render(c))]
+        out = [("welcome", render.render(welcome.coach)), ("home", render.render(c))]
         p.act("chapter", "lines")
         out.append(("intro", render.render(c)))
         p.act("next")
@@ -532,6 +593,31 @@ class RenderTests(unittest.TestCase):
             for line in after.lines:
                 if line:
                     self.assertIn(line.replace(" ", "&nbsp;"), html)
+
+    def test_stylesheet_uses_selectors_minihtml_supports(self):
+        # A compound class followed by a descendant (".a.b .c") is ignored
+        for rule in re.findall(r"^([^{]+)\{", render.STYLESHEET, re.M):
+            for selector in rule.split(","):
+                parts = selector.split()
+                for part in parts[:-1]:
+                    self.assertLessEqual(part.count("."), 1, selector)
+
+    def test_screens_use_only_the_design_system(self):
+        # No one-off styles: every class comes from the stylesheet
+        defined = set(re.findall(r"\.([a-z][a-z0-9-]*)", render.STYLESHEET))
+        for platform in keys.PLATFORMS:
+            for name, html in self.screens(platform):
+                with self.subTest(platform=platform, screen=name):
+                    body = re.sub(r"<style>.*?</style>", "", html, flags=re.S)
+                    self.assertNotIn("style=", body)
+                    used = set()
+                    for classes in re.findall(r'class="([^"]*)"', body):
+                        used.update(classes.split())
+                    self.assertLessEqual(used, defined, used - defined)
+
+    def test_inline_code(self):
+        self.assertEqual(render.rich("Delete `a < b` now"),
+                         'Delete <span class="code-inline">a&nbsp;&lt;&nbsp;b</span> now')
 
     def test_placeholders(self):
         p = Player()
