@@ -118,9 +118,14 @@ class PluginTests(unittest.TestCase):
                 sys.path.remove(ROOT)
         return module, fake
 
+    # The value of subprocess.CREATE_NO_WINDOW, which only exists on Windows
+    CREATE_NO_WINDOW = 0x08000000
+
     def run_command(self, platform, executable):
         module, fake = self.load_plugin(platform, executable)
         with mock.patch.object(module.subprocess, "Popen") as popen, \
+                mock.patch.object(module.subprocess, "CREATE_NO_WINDOW",
+                                  self.CREATE_NO_WINDOW, create=True), \
                 mock.patch.object(module, "sublime", fake):
             module.SublimeTutorCommand().run()
         return popen, fake
@@ -145,6 +150,9 @@ class PluginTests(unittest.TestCase):
                 self.assertEqual(args[3], os.path.join(expected, "README.md"))
                 self.assertTrue(os.path.isfile(args[2]))
                 self.assertTrue(os.path.isfile(args[3]))
+                # No console window may flash up on Windows
+                flags = popen.call_args[1]["creationflags"]
+                self.assertEqual(flags, self.CREATE_NO_WINDOW if platform == "windows" else 0)
 
     def test_reports_missing_lessons(self):
         module, fake = self.load_plugin("osx", "/x/Sublime Text.app/Contents/MacOS/sublime_text")

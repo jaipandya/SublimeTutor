@@ -48,4 +48,7 @@ class SublimeTutorCommand(sublime_plugin.WindowCommand):
                 "Please reinstall the Sublime Tutor package." % folder)
             return
         program = command_line(sublime.executable_path(), platform)
-        subprocess.Popen([program, "--project", project, readme], cwd=folder)
+        # CREATE_NO_WINDOW keeps a console window from flashing up on Windows
+        subprocess.Popen(
+            [program, "--project", project, readme], cwd=folder,
+            creationflags=subprocess.CREATE_NO_WINDOW if platform == "windows" else 0)
