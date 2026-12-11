@@ -4,6 +4,9 @@ Delete to beginning / end of the line
 * Delete to beginning of the line - `Cmd + Delete`
 * Delete to end of the line - `Ctrl + K`
 
+You can also delete to the end of the line with `Fn + Cmd + Delete`, the mirror
+image of `Cmd + Delete`.
+
 
 Exercise
 --------

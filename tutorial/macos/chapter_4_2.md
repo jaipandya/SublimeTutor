@@ -14,7 +14,9 @@ Exercise
 --------
 
 1. This works once your project has been indexed, which should be the case if
-   you have been following along.
+   you have been following along. If you renamed `Foo` to `Bar` in the first
+   module and didn't undo it, open `chapter_1.rb` and undo it now, otherwise
+   Sublime Text can't find the definitions.
 2. Put your cursor on `Foo` in the block below and press `F12`.
 3. Come back here and do the same for `bar1` and `bar2`.
 4. Hover the mouse over `bar1` and wait for the popup.

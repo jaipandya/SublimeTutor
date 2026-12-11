@@ -77,6 +77,10 @@
             "windows": {"keys": ["ctrl+shift+delete"]},
             "linux": {"keys": ["ctrl+shift+delete"]}
         },
+        "delete_to_eol_alt": {
+            "command": "run_macro_file", "args": {"file": "res://Packages/Default/Delete to Hard EOL.sublime-macro"},
+            "osx": {"keys": ["super+delete"]}
+        },
         "delete_to_eol_chord": {
             "command": "run_macro_file", "args": {"file": "res://Packages/Default/Delete to Hard EOL.sublime-macro"},
             "osx": {"keys": ["super+k", "super+k"]},

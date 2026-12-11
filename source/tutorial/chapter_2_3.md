@@ -3,7 +3,11 @@ Delete to beginning / end of the line
 
 * Delete to beginning of the line - {{key:delete_to_bol}}
 * Delete to end of the line - {{key:delete_to_eol}}
-{% if windows linux %}
+{% if osx %}
+
+You can also delete to the end of the line with {{key:delete_to_eol_alt}}, the
+mirror image of {{key:delete_to_bol}}.
+{% else %}
 
 You can also delete to the end of the line by pressing {{key:delete_to_eol_chord}}.
 {% endif %}
