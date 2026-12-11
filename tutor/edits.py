@@ -12,25 +12,55 @@ cursor can be on it (row == len(lines)), as in Sublime Text. Pure Python.
 
 
 class Buffer:
-    __slots__ = ("lines", "row", "col")
+    """Lines of text and the selections in them.
 
-    def __init__(self, lines, row=0, col=0):
+    Each selection is ((anchor_row, anchor_col), (caret_row, caret_col)); an
+    empty one is a plain cursor. row and col are the last selection's caret:
+    setting them leaves a single cursor there, which is all the line edits
+    need.
+    """
+    __slots__ = ("lines", "sels")
+
+    def __init__(self, lines, row=0, col=0, sels=None):
         self.lines = list(lines)
-        self.row = row
-        self.col = col
+        self.sels = [tuple(map(tuple, s)) for s in sels] if sels else [((row, col), (row, col))]
 
     @classmethod
-    def from_text(cls, text, row=0, col=0):
+    def from_text(cls, text, row=0, col=0, sels=None):
         if text.endswith("\n"):
             text = text[:-1]
-        return cls(text.split("\n"), row, col)
+        return cls(text.split("\n"), row, col, sels)
+
+    @property
+    def row(self):
+        return self.sels[-1][1][0]
+
+    @row.setter
+    def row(self, value):
+        self.sels = [((value, self.col), (value, self.col))]
+
+    @property
+    def col(self):
+        return self.sels[-1][1][1]
+
+    @col.setter
+    def col(self, value):
+        self.sels = [((self.row, value), (self.row, value))]
+
+    def cursor(self, row, col):
+        self.sels = [((row, col), (row, col))]
+
+    def selection(self):
+        """The last selection's (start, end), in document order."""
+        a, b = self.sels[-1]
+        return (a, b) if a <= b else (b, a)
 
     def text(self):
         """The buffer as the practice file holds it: ends with a newline."""
         return "\n".join(self.lines) + "\n"
 
     def copy(self):
-        return Buffer(self.lines, self.row, self.col)
+        return Buffer(self.lines, sels=self.sels)
 
     def normalized(self):
         """Lines without trailing whitespace: what the checks compare.
@@ -44,11 +74,10 @@ class Buffer:
         return self.normalized() == other.normalized()
 
     def __eq__(self, other):
-        return (isinstance(other, Buffer) and self.lines == other.lines
-                and self.row == other.row and self.col == other.col)
+        return isinstance(other, Buffer) and self.lines == other.lines and self.sels == other.sels
 
     def __repr__(self):
-        return "Buffer(%r, %d, %d)" % (self.lines, self.row, self.col)
+        return "Buffer(%r, sels=%r)" % (self.lines, self.sels)
 
 
 def _indent(line):
@@ -60,7 +89,7 @@ def add_line_after(b):
     b = b.copy()
     indent = _indent(b.lines[b.row])
     b.lines.insert(b.row + 1, indent)
-    b.row, b.col = b.row + 1, len(indent)
+    b.cursor(b.row + 1, len(indent))
     return b
 
 
@@ -72,7 +101,7 @@ def add_line_before(b):
     b = b.copy()
     indent = _indent(b.lines[b.row - 1]) if b.row > 0 else ""
     b.lines.insert(b.row, indent)
-    b.col = len(indent)
+    b.cursor(b.row, len(indent))
     return b
 
 
@@ -80,7 +109,7 @@ def duplicate_line(b):
     """Copy the cursor's line below itself; the cursor moves with the copy."""
     b = b.copy()
     b.lines.insert(b.row + 1, b.lines[b.row])
-    b.row += 1
+    b.cursor(b.row + 1, b.col)
     return b
 
 
@@ -90,7 +119,7 @@ def delete_line(b):
     del b.lines[b.row]
     if not b.lines:
         b.lines = [""]
-    b.col = 0
+    b.cursor(b.row, 0)
     return b
 
 
@@ -98,7 +127,7 @@ def swap_line_up(b):
     b = b.copy()
     if b.row > 0:
         b.lines[b.row - 1], b.lines[b.row] = b.lines[b.row], b.lines[b.row - 1]
-        b.row -= 1
+        b.cursor(b.row - 1, b.col)
     return b
 
 
@@ -107,10 +136,10 @@ def swap_line_down(b):
     b = b.copy()
     if b.row < len(b.lines) - 1:
         b.lines[b.row + 1], b.lines[b.row] = b.lines[b.row], b.lines[b.row + 1]
-        b.row += 1
+        b.cursor(b.row + 1, b.col)
     elif b.row == len(b.lines) - 1:
         b.lines.insert(b.row, "")
-        b.row += 1
+        b.cursor(b.row + 1, b.col)
     return b
 
 
@@ -122,10 +151,104 @@ def join_lines(b):
         tail = b.lines[b.row + 1].lstrip(" \t")
         b.lines[b.row] = head + (" " if head and tail else "") + tail
         del b.lines[b.row + 1]
-        b.col = len(head)
+        b.cursor(b.row, len(head))
     else:
         # The last line joins the empty line after it: only the cursor moves
-        b.col = len(b.lines[b.row].rstrip(" \t"))
+        b.cursor(b.row, len(b.lines[b.row].rstrip(" \t")))
+    return b
+
+
+def _kind(ch):
+    if ch.isalnum() or ch == "_":
+        return "word"
+    if ch in " \t":
+        return "space"
+    return "other"
+
+
+def _word_span(line, col):
+    """Start and end of the word at col, or (col, col) if there is none."""
+    start = col
+    while start > 0 and _kind(line[start - 1]) == "word":
+        start -= 1
+    end = col
+    while end < len(line) and _kind(line[end]) == "word":
+        end += 1
+    return start, end
+
+
+def delete_word_back(b):
+    """Delete back to the start of the word; spaces before the cursor go too."""
+    b = b.copy()
+    line, col = b.lines[b.row], b.col
+    start = col
+    while start > 0 and _kind(line[start - 1]) == "space":
+        start -= 1
+    if start > 0:
+        kind = _kind(line[start - 1])
+        while start > 0 and _kind(line[start - 1]) == kind:
+            start -= 1
+    b.lines[b.row] = line[:start] + line[col:]
+    b.cursor(b.row, start)
+    return b
+
+
+def delete_word_forward(b):
+    """Delete to the end of the word; spaces after the cursor go too."""
+    b = b.copy()
+    line, col = b.lines[b.row], b.col
+    end = col
+    while end < len(line) and _kind(line[end]) == "space":
+        end += 1
+    if end < len(line):
+        kind = _kind(line[end])
+        while end < len(line) and _kind(line[end]) == kind:
+            end += 1
+    b.lines[b.row] = line[:col] + line[end:]
+    b.cursor(b.row, col)
+    return b
+
+
+def delete_to_eol(b):
+    b = b.copy()
+    b.lines[b.row] = b.lines[b.row][:b.col]
+    return b
+
+
+def delete_to_bol(b):
+    b = b.copy()
+    b.lines[b.row] = b.lines[b.row][b.col:]
+    b.cursor(b.row, 0)
+    return b
+
+
+def _change_case(b, change):
+    """The selection, or with none the word at the cursor; the selection stays."""
+    b = b.copy()
+    (r1, c1), (r2, c2) = b.selection()
+    if (r1, c1) == (r2, c2):
+        c1, c2 = _word_span(b.lines[r1], c1)
+    if r1 == r2:
+        line = b.lines[r1]
+        b.lines[r1] = line[:c1] + change(line[c1:c2]) + line[c2:]
+    return b
+
+
+def upper_case(b):
+    return _change_case(b, str.upper)
+
+
+def lower_case(b):
+    return _change_case(b, str.lower)
+
+
+def transpose(b):
+    """Swap the characters either side of the cursor; the cursor moves on."""
+    b = b.copy()
+    line, col = b.lines[b.row], b.col
+    if 0 < col < len(line):
+        b.lines[b.row] = line[:col - 1] + line[col] + line[col - 1] + line[col + 1:]
+        b.cursor(b.row, col + 1)
     return b
 
 
@@ -137,6 +260,13 @@ OPERATIONS = {
     "swap_line_up": swap_line_up,
     "swap_line_down": swap_line_down,
     "join_lines": join_lines,
+    "delete_word_back": delete_word_back,
+    "delete_word_forward": delete_word_forward,
+    "delete_to_eol": delete_to_eol,
+    "delete_to_bol": delete_to_bol,
+    "upper_case": upper_case,
+    "lower_case": lower_case,
+    "transpose": transpose,
 }
 
 

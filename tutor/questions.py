@@ -156,8 +156,8 @@ def chapter_items(chapter, rng):
     """
     firsts = [item_id(s.id, "do") for s in chapter.skills]
     others = []
-    choice_formats = ["keys", "action", "predict"]
     for i, s in enumerate(chapter.skills):
+        choice_formats = [f for f in course.formats(s.id) if f != "do"]
         others.append(item_id(s.id, choice_formats[i % len(choice_formats)]))
     rng.shuffle(firsts)
     rng.shuffle(others)

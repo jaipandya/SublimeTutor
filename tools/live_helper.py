@@ -25,7 +25,7 @@ def state(window):
     if c.screen == "step":
         out.update(step=c.step_index, rep=c.rep, rep_done=c.rep_done, step_done=c.step_done,
                    skill=c.drill.skill, times=c.drill.times)
-    if c.screen in ("warmup", "quiz", "review", "practice") and c.question:
+    if c.screen in ("warmup", "quiz", "review", "practice", "speed") and c.question:
         q = c.question
         out.update(index=c.runner["index"], count=len(c.runner["items"]), format=q.format,
                    skill=q.skill, correct=q.correct, answered=c.answered,

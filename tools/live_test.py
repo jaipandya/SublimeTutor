@@ -26,7 +26,7 @@ import time
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
 
-from tutor import drills, edits  # noqa: E402
+from tutor import course, drills, edits  # noqa: E402
 from tutor.keys import Shortcuts  # noqa: E402
 
 APP = "/Applications/Sublime Text.app"
@@ -36,7 +36,9 @@ HELPER = os.path.join(DATA, "Packages", "SublimeTutorLiveTest")
 PROGRESS = os.path.join(DATA, "Packages", "User", "Sublime Tutor", "progress.json")
 
 KEY_CODES = {"enter": 36, "keypad_enter": 76, "up": 126, "down": 125, "left": 123,
-             "right": 124, "escape": 53, "tab": 48, "backspace": 51}
+             "right": 124, "escape": 53, "tab": 48, "backspace": 51, "delete": 117,
+             "forward_slash": 44, "f5": 96, "f9": 101, "f12": 111, "home": 115, "end": 119,
+             "pageup": 116, "pagedown": 121, "space": 49, "minus": 27}
 MODIFIERS = {"super": "command down", "ctrl": "control down", "alt": "option down",
              "shift": "shift down"}
 
@@ -62,7 +64,8 @@ class Failure(Exception):
 
 class Live:
 
-    def __init__(self, shots, track):
+    def __init__(self, shots, track, chapter):
+        self.chapter = course.chapter(chapter)
         self.shots = shots
         self.track = track
         self.tmp = tempfile.mkdtemp(prefix="sublime-tutor-live-")
@@ -184,12 +187,12 @@ class Live:
         with open(path, "w") as handle:
             json.dump(cases, handle)
         self.command("sublime_tutor_live_edits", {"cases": path, "out": out})
-        for _ in range(300):
+        for _ in range(1200):
             if os.path.exists(out):
                 break
             time.sleep(0.1)
         else:
-            raise Failure("no results from the edits check")
+            raise Failure("no results from the edits check after two minutes")
         with open(out) as handle:
             results = json.load(handle)
         for d, r in zip(expected, results):
@@ -208,10 +211,16 @@ class Live:
         self.press(str(TRACK_KEYS[self.track]))
         s = self.wait_for(lambda s: s["screen"] == "home", "the home screen")
         self.shot("home")
-        s = self.enter_until(lambda s: s["screen"] == "intro", "the chapter intro")
+        if self.chapter.number == 1:
+            s = self.enter_until(lambda s: s["screen"] == "intro", "the chapter intro")
+        else:
+            self.command("sublime_tutor_action", {"name": "chapter", "arg": self.chapter.id})
+            s = self.wait_for(lambda s: s["screen"] == "intro", "the chapter intro")
         self.shot("intro")
-        s = self.enter_until(lambda s: s["screen"] == "step", "the first step")
-        exercises = 0
+        s = self.enter_until(lambda s: s["screen"] in ("step", "warmup"), "the first step")
+        while s["screen"] == "warmup":
+            s = self.answer(s, "warmup")
+        self.exercises = 0
         while s["screen"] == "step":
             step = s["step"]
             for rep in range(3):
@@ -226,11 +235,11 @@ class Live:
                 if fb.get("keyed") is not True:
                     raise Failure("%s passed but the key press wasn't seen: %s"
                                   % (s["skill"], fb))
-                exercises += 1
+                self.exercises += 1
                 if rep == 0 and step == 0:
                     self.shot("step1-rep1-done")
             s = self.wait_for(lambda s: s.get("step_done"), "step %d to finish" % step)
-            if step in (0, 6):
+            if step in (0, len(self.chapter.skills) - 1):
                 self.shot("step%d-done" % (step + 1))
             s = self.enter_until(lambda s: s["screen"] != "step" or s["step"] == step + 1,
                               "the next step")
@@ -238,20 +247,18 @@ class Live:
             raise Failure("expected the quiz, got %s" % s["screen"])
         right = 0
         while s["screen"] == "quiz":
-            fmt = s["format"]
-            self.shot("quiz-" + fmt)
-            if fmt == "do":
+            s = self.answer(s, "quiz")
+        if s["screen"] == "speed":
+            self.shot("speed")
+            while s["screen"] == "speed":
+                index = s["index"]
                 self.press_skill(s["skill"], s["times"])
-            else:
-                self.press(str(s["correct"] + 1))
-            s = self.wait_for(lambda s: s.get("answered"), "an answer to %s" % fmt)
-            right += bool(s["answered"]["correct"])
-            self.shot("quiz-%s-answered" % fmt)
-            index = s["index"]
-            s = self.enter_until(lambda s: s["screen"] != "quiz" or s["index"] == index + 1,
-                              "the next question")
-        if right != s["progress"]["chapters"].get("lines", {}).get("right", right):
-            pass
+                s = self.wait_for(lambda s: s["screen"] != "speed" or s["index"] == index + 1,
+                                  "the next speed round exercise")
+            self.shot("summary")
+            right = s["progress"]["chapters"][self.chapter.id]["right"]
+            s = self.enter_until(lambda s: s["screen"] == "home", "the home screen again")
+            return self.finish(s, right)
         if s["screen"] != "challenge":
             raise Failure("expected the challenge, got %s" % s["screen"])
         self.shot("challenge")
@@ -264,18 +271,35 @@ class Live:
         s = self.enter_until(lambda s: s["screen"] == "summary", "the summary")
         self.shot("summary")
         s = self.enter_until(lambda s: s["screen"] == "home", "the home screen again")
+        right = s["progress"]["chapters"][self.chapter.id]["right"]
+        return self.finish(s, right)
+
+    def answer(self, s, kind):
+        fmt = s["format"]
+        self.shot("%s-%s" % (kind, fmt))
+        if fmt == "do":
+            self.press_skill(s["skill"], s["times"])
+        else:
+            self.press(str(s["correct"] + 1))
+        s = self.wait_for(lambda s: s.get("answered"), "an answer to %s" % fmt)
+        self.shot("%s-%s-answered" % (kind, fmt))
+        index = s["index"]
+        return self.enter_until(lambda s: s["screen"] != kind or s["index"] == index + 1,
+                                "the next question")
+
+    def finish(self, s, right):
         self.shot("home-after")
         saved = self.wait_for_progress()
         problems = []
-        if not saved.get("chapters", {}).get("lines", {}).get("done"):
-            problems.append("chapter 1 not saved as done")
+        if not saved.get("chapters", {}).get(self.chapter.id, {}).get("done"):
+            problems.append("chapter %d not saved as done" % self.chapter.number)
         if saved.get("chapters_done") != 1:
             problems.append("chapters_done is %r" % saved.get("chapters_done"))
         if saved.get("stats", {}).get("other"):
             problems.append("%d exercises not done with the keyboard" % saved["stats"]["other"])
         if problems:
             raise Failure("; ".join(problems))
-        return exercises, right
+        return self.exercises, right
 
     def wait_for_progress(self):
         for _ in range(40):
@@ -297,6 +321,8 @@ def summary(s):
 def main():
     parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     parser.add_argument("--shots", help="save a screenshot of every screen in this folder")
+    parser.add_argument("--chapter", default="lines", choices=[c.id for c in course.CHAPTERS],
+                        help="the chapter to play")
     parser.add_argument("--track", default="ops", choices=sorted(TRACK_KEYS),
                         help="the kind of work to pick on the welcome screen")
     args = parser.parse_args()
@@ -313,7 +339,7 @@ def main():
     backup = PROGRESS + ".live-test-backup"
     if os.path.exists(PROGRESS):
         os.replace(PROGRESS, backup)
-    live = Live(args.shots, args.track)
+    live = Live(args.shots, args.track, args.chapter)
     try:
         # Reload the plugin so an open tutor window starts with fresh progress
         os.utime(os.path.join(ROOT, "sublime_tutor.py"))
@@ -322,9 +348,9 @@ def main():
         print("%d exercises, in their files' syntaxes, match the real commands." % checked)
         live.command("sublime_tutor")
         exercises, right = live.run()
-        print("Live test passed: %d exercises and the quiz (%d right), the challenge and the "
-              "summary, with %d real key presses (%d lost Return presses retried)."
-              % (exercises, right, live.presses, live.retries))
+        print("Live test passed: chapter %d, %d exercises and the quiz (%d right), the "
+              "finale and the summary, with %d real key presses (%d lost Return presses "
+              "retried)." % (live.chapter.number, exercises, right, live.presses, live.retries))
         if args.shots:
             print("Screenshots: %s" % args.shots)
         return 0

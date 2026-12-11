@@ -305,9 +305,9 @@ class Player:
         self.flush()
         return feedback
 
-    def play_chapter(self, answer=lambda q: q.correct):
+    def play_chapter(self, answer=lambda q: q.correct, chapter="lines"):
         c = self.coach
-        self.act("chapter", "lines")
+        self.act("chapter", chapter)
         self.act("next")
         while c.screen == "warmup":
             self.answer(answer)
@@ -317,6 +317,11 @@ class Player:
             self.act("next")
         while c.screen == "quiz":
             self.answer(answer)
+        if c.screen == "speed":
+            while c.screen == "speed":
+                q = c.question
+                self.press(q.drill.skill, q.drill.times)
+            return
         for row, skill_id in c.challenge["fixes"]:
             self.buf.row, self.buf.col = row, 0
             self.press(skill_id)
@@ -348,6 +353,33 @@ class FlowTests(unittest.TestCase):
                 self.assertIsNone(c.progress["resume"])
                 p.act("next")
                 self.assertEqual(c.screen, "home")
+
+    def test_every_chapter_plays_through(self):
+        for ch in course.CHAPTERS:
+            for platform in keys.PLATFORMS:
+                with self.subTest(chapter=ch.id, platform=platform):
+                    p = Player(platform, track=drills.TRACKS[ch.number % 4][0])
+                    p.play_chapter(chapter=ch.id)
+                    c = p.coach
+                    self.assertEqual(c.screen, "summary")
+                    record = c.progress["chapters"][ch.id]
+                    self.assertEqual(record["right"], record["asked"])
+                    self.assertEqual(record["asked"], 2 * len(ch.skills))
+                    if ch.challenge == "speed":
+                        self.assertEqual(record["best_round"], c.round_seconds)
+
+    def test_continue_goes_to_the_next_chapter(self):
+        p = Player()
+        p.play_chapter()
+        p.act("next")
+        p.act("continue")
+        self.assertEqual(p.coach.chapter.id, course.CHAPTERS[1].id)
+
+    def test_wrong_answers_only_from_chapters_reached(self):
+        p = Player()
+        p.act("chapter", "lines")
+        chapter_one = {s.id for s in course.CHAPTERS[0].skills}
+        self.assertEqual(set(p.coach._pool()), chapter_one)
 
     def test_first_start_asks_what_you_work_on(self):
         p = Player(progress=store.fresh())
@@ -531,33 +563,49 @@ class FlowTests(unittest.TestCase):
 
 class RenderTests(unittest.TestCase):
 
+    _screens = {}
+
     def screens(self, platform):
-        """Every screen the coach can show, rendered."""
+        """Every screen the coach can show, in every chapter, rendered."""
+        if platform in self._screens:
+            return self._screens[platform]
         welcome = Player(platform, progress=store.fresh())
         p = Player(platform)
         c = p.coach
         out = [("welcome", render.render(welcome.coach)), ("home", render.render(c))]
-        p.act("chapter", "lines")
-        out.append(("intro", render.render(c)))
-        p.act("next")
-        for i in range(7):
-            out.append(("step %d" % i, render.render(c)))
-            for _ in range(3):
-                p.press(c.drill.skill, c.drill.times)
-                out.append(("step %d done" % i, render.render(c)))
+        for ch in course.CHAPTERS:
+            name = ch.id
+            p.act("chapter", ch.id)
+            out.append(("%s intro" % name, render.render(c)))
             p.act("next")
-        while c.screen == "quiz":
-            out.append(("quiz " + c.question.format, render.render(c)))
-            p.answer(lambda q: q.correct)
-        out.append(("challenge", render.render(c)))
-        for row, skill_id in c.challenge["fixes"]:
-            p.buf.row, p.buf.col = row, 0
-            p.press(skill_id)
-        out.append(("challenge done", render.render(c)))
-        p.act("next")
-        out.append(("summary", render.render(c)))
-        p.act("next")
-        out.append(("home after", render.render(c)))
+            while c.screen == "warmup":
+                out.append(("%s warmup %s" % (name, c.question.format), render.render(c)))
+                p.answer(lambda q: q.correct)
+            for i in range(len(ch.skills)):
+                out.append(("%s step %d" % (name, i), render.render(c)))
+                for _ in range(3):
+                    p.press(c.drill.skill, c.drill.times)
+                    out.append(("%s step %d done" % (name, i), render.render(c)))
+                p.act("next")
+            while c.screen == "quiz":
+                out.append(("%s quiz %s" % (name, c.question.format), render.render(c)))
+                p.answer(lambda q: q.correct)
+            if c.screen == "speed":
+                while c.screen == "speed":
+                    out.append(("%s speed" % name, render.render(c)))
+                    p.press(c.question.drill.skill, c.question.drill.times)
+            else:
+                out.append(("%s challenge" % name, render.render(c)))
+                for row, skill_id in c.challenge["fixes"]:
+                    p.buf.row, p.buf.col = row, 0
+                    p.press(skill_id)
+                out.append(("%s challenge done" % name, render.render(c)))
+                p.act("next")
+            out.append(("%s summary" % name, render.render(c)))
+            p.act("next")
+            out.append(("%s home after" % name, render.render(c)))
+            p.coach.day += 1
+        self._screens[platform] = out
         return out
 
     def test_every_screen_renders_on_every_platform(self):
@@ -589,7 +637,8 @@ class RenderTests(unittest.TestCase):
     def test_pictures_are_drawn_by_the_simulator(self):
         for skill_id in SKILLS:
             html = render.picture(skill_id)
-            after = edits.apply(skill_id, edits.Buffer(render.PICTURE, 1, 1))
+            lines, row, col, _, _ = render.PICTURES[skill_id]
+            after = edits.apply(skill_id, edits.Buffer(lines, row, col))
             for line in after.lines:
                 if line:
                     self.assertIn(line.replace(" ", "&nbsp;"), html)
@@ -627,6 +676,18 @@ class RenderTests(unittest.TestCase):
 
 class CourseTests(unittest.TestCase):
 
+    def test_every_shortcut_is_taught_planned_or_left_out_on_purpose(self):
+        taught = set(SKILLS)
+        planned = {k for keys_ in course.PLANNED.values() for k in keys_}
+        left_out = set(course.NOT_TAUGHT)
+        names = {n for n in TABLE["keys"] if not n.startswith("_")}
+        self.assertEqual(names - taught - planned - left_out, set())
+        self.assertEqual(taught & planned, set())
+        self.assertLessEqual(planned | left_out, names)
+
+    def test_every_skill_is_in_one_chapter(self):
+        self.assertEqual(len(SKILLS), len(set(SKILLS)))
+
     def test_every_skill_is_in_the_shortcut_table_on_every_platform(self):
         for platform in keys.PLATFORMS:
             sc = keys.Shortcuts(TABLE, platform)
@@ -637,7 +698,7 @@ class CourseTests(unittest.TestCase):
         for ch in course.CHAPTERS:
             for s in ch.skills:
                 for field in ("action", "why", "habit", "hint"):
-                    text = getattr(s, field)
+                    text = s.hint_for("osx") if field == "hint" else getattr(s, field)
                     with self.subTest(skill=s.id, field=field):
                         self.assertTrue(text[0].isupper(), text)
                         self.assertTrue(text.endswith("."), text)
@@ -648,7 +709,7 @@ class CourseTests(unittest.TestCase):
             for s in ch.skills:
                 for platform in keys.PLATFORMS:
                     text = keys.Shortcuts(TABLE, platform).text(s.id)
-                    self.assertNotIn(text, s.hint)
+                    self.assertNotIn(text, s.hint_for(platform))
 
 
 if __name__ == "__main__":

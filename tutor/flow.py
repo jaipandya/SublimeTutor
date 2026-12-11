@@ -55,11 +55,26 @@ class Coach:
         return self.progress["chapters_done"]
 
     def _pool(self):
-        """Skills wrong answers may come from: every skill met so far."""
+        """Skills wrong answers may come from: those of the chapters reached so far.
+
+        A wrong answer from a chapter you haven't seen would be a giveaway.
+        """
+        reached = self.chapter.number if self.chapter else 0
+        for ch in course.CHAPTERS:
+            if self.progress["chapters"].get(ch.id, {}).get("done"):
+                reached = max(reached, ch.number)
         pool = []
         for ch in course.CHAPTERS:
-            pool.extend(s.id for s in ch.skills)
+            if ch.number <= max(reached, 1):
+                pool.extend(s.id for s in ch.skills)
         return pool
+
+    def next_chapter(self):
+        """The first chapter not done yet, or the first one."""
+        for ch in course.CHAPTERS:
+            if not self.progress["chapters"].get(ch.id, {}).get("done"):
+                return ch
+        return course.CHAPTERS[0]
 
     @property
     def track(self):
@@ -147,12 +162,12 @@ class Coach:
     def resume(self):
         point = self._resume_point()
         if not point:
-            return self.open_chapter(course.CHAPTERS[0].id)
+            return self.open_chapter(self.next_chapter().id)
         self.chapter = course.chapter(point["chapter"])
         phase = point.get("phase")
         if phase == "quiz":
             self._start_quiz()
-        elif phase == "challenge":
+        elif phase in ("challenge", "speed"):
             self._start_challenge()
         else:
             step = point.get("step", 0)
@@ -220,6 +235,7 @@ class Coach:
         self.runner = {"kind": kind, "items": list(items), "index": 0, "right": 0,
                        "results": [], "streak": 0, "best_streak": 0}
         self._ask()
+        self.runner["started"] = self.clock()
 
     def _start_quiz(self):
         self._set_resume("quiz")
@@ -270,7 +286,7 @@ class Coach:
                 self.home()
             return
         q = self.question
-        if self.screen not in ("warmup", "quiz", "review", "practice") or self.answered:
+        if self.screen not in ("warmup", "quiz", "review", "practice", "speed") or self.answered:
             return
         if q.format == "do" or not 0 <= index < len(q.choices):
             return
@@ -285,7 +301,11 @@ class Coach:
         if kind == "warmup":
             return self._start_step(0)
         if kind == "quiz":
+            self.quiz_result = {"right": r["right"], "asked": len(r["results"])}
             return self._start_challenge()
+        if kind == "speed":
+            r["seconds"] = round(self.clock() - r["started"], 1)
+            return self._finish_chapter()
         if kind == "practice":
             # Practice never runs out: another round
             return self._start_runner("practice", self._practice_items())
@@ -315,7 +335,7 @@ class Coach:
         skills = self.learnt_skills()
         weights = []
         for s in skills:
-            weakness = 1.0 - leitner.strength(self.progress, s, questions.FORMATS)
+            weakness = 1.0 - leitner.strength(self.progress, s, course.formats(s))
             weights.append(0.2 + weakness)
         items, last = [], None
         for _ in range(PRACTICE_SIZE):
@@ -324,7 +344,7 @@ class Coach:
                 if s != last:
                     break
             last = s
-            items.append(questions.item_id(s, self.rng.choice(questions.FORMATS)))
+            items.append(questions.item_id(s, self.rng.choice(course.formats(s))))
         return items
 
     def practice(self):
@@ -339,6 +359,8 @@ class Coach:
     # ----- challenge -------------------------------------------------------
 
     def _start_challenge(self):
+        if self.chapter.challenge == "speed":
+            return self._start_speed()
         self.screen = "challenge"
         self._set_resume("challenge")
         self.challenge = make_challenge(random.Random(self._seed()), self.track)
@@ -347,19 +369,35 @@ class Coach:
         self._load_challenge()
         self._emit(do="phase", value="doing")
 
+    def _start_speed(self):
+        """Every shortcut of the chapter once, keys hidden, against the clock."""
+        self._set_resume("speed")
+        items = [questions.item_id(s.id, "do") for s in self.chapter.skills]
+        self.rng.shuffle(items)
+        self._start_runner("speed", items)
+
     # ----- summary ---------------------------------------------------------
 
     def _finish_chapter(self):
-        r = self.runner or {"right": 0, "results": []}
         record = self.progress["chapters"].setdefault(self.chapter.id, {})
+        quiz = getattr(self, "quiz_result", None) or {"right": 0, "asked": 0}
         first_time = not record.get("done")
-        record.update({"done": True, "right": r["right"], "asked": len(r["results"]),
+        record.update({"done": True, "right": quiz["right"], "asked": quiz["asked"],
                        "day": self.day})
+        r = self.runner or {}
+        if r.get("kind") == "speed" and "seconds" in r:
+            self.round_seconds = r["seconds"]
+            best = record.get("best_round")
+            self.round_best = best is None or r["seconds"] < best
+            if self.round_best:
+                record["best_round"] = r["seconds"]
+        else:
+            self.round_seconds = None
         if first_time:
             self.progress["chapters_done"] += 1
         # Every item of the chapter is now on the schedule
         for s in self.chapter.skills:
-            for fmt in questions.FORMATS:
+            for fmt in course.formats(s.id):
                 leitner.introduce(self.progress, questions.item_id(s.id, fmt),
                                   self.chapters_done, self.day)
         self.progress["resume"] = None
@@ -418,7 +456,7 @@ class Coach:
                     self._start_quiz()
             elif self.rep_done:
                 self._act_next_rep(None)
-        elif s in ("warmup", "quiz", "review", "practice"):
+        elif s in ("warmup", "quiz", "review", "practice", "speed"):
             if self.answered:
                 self._runner_next()
         elif s == "challenge":
@@ -435,7 +473,7 @@ class Coach:
 
     def _act_hint(self, _):
         self.hinted = True
-        if self.screen in ("warmup", "quiz", "review", "practice") and self.question \
+        if self.screen in ("warmup", "quiz", "review", "practice", "speed") and self.question \
                 and self.question.format == "do":
             # Seeing the keys means it wasn't from memory
             self.feedback = {"kind": "hint", "text": ""}
@@ -453,7 +491,7 @@ class Coach:
             self.step_done = True
             self.rep_done = True
             self._act_next(None)
-        elif s in ("warmup", "quiz", "review", "practice"):
+        elif s in ("warmup", "quiz", "review", "practice", "speed"):
             if not self.answered:
                 self._answered(False)
             self._runner_next()
@@ -469,7 +507,7 @@ class Coach:
         self.commands = commands
         if self.screen == "step" and self.drill and not self.rep_done:
             self._check_drill(buffer, commands, self._step_passed)
-        elif self.screen in ("warmup", "quiz", "review", "practice") and self.drill \
+        elif self.screen in ("warmup", "quiz", "review", "practice", "speed") and self.drill \
                 and not self.answered:
             self._check_drill(buffer, commands, self._do_passed)
         elif self.screen == "challenge" and not self.challenge_done:
@@ -498,8 +536,8 @@ class Coach:
             if buffer.same_text(edits.apply(drill.skill, drill.start, k)):
                 self.feedback = {"kind": "progress", "left": drill.times - k}
                 return
-        skills = [s.id for s in (self.chapter.skills if self.chapter else [])] \
-            or list(edits.OPERATIONS)
+        skills = [s.id for s in (self.chapter.skills if self.chapter else [])
+                  if s.id in edits.OPERATIONS] or list(edits.OPERATIONS)
         other = drills.wrong_turn(drill, buffer, skills)
         if other:
             self.feedback = {"kind": "wrong", "skill": other}
@@ -511,6 +549,8 @@ class Coach:
     def _do_passed(self, keyed):
         self._keyboard_stat(keyed)
         self.feedback["seconds"], self.feedback["best"] = self._timed(self.drill.skill)
+        if self.screen == "speed":
+            self._emit(do="later", ms=NEXT_REP_MS, action="next")
         self._answered(not self.hinted, keyed=keyed)
         self._emit(do="mark", rows=self._rows_after(), note=course.skill(self.drill.skill)[0].done,
                    good=True)

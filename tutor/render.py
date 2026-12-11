@@ -86,13 +86,14 @@ a { color: {accent}; text-decoration: none; }
 .code-line { font-family: monospace; font-size: {sm}; margin: {s2} 0 0 0;
              padding: {s1} {s3}; border-radius: {r_sm}; background-color: {surface}; }
 
-.keys { margin: 0 0 {gap} 0; }
+.keys { margin: {s3} 0 {gap} 0; padding: {s5} {s4}; border-radius: {r_md};
+        background-color: {surface}; line-height: 1; }
 .cap { display: inline; font-family: system; font-weight: bold; color: {text};
        background-color: {raised}; border-bottom: 0.16em solid {edge};
        border-radius: 0.3em; padding: 0.22em 0.55em; }
-.lg { font-size: 1.45rem; line-height: 2.5; }
-.lg .cap { border-radius: 0.35em; padding: 0.3em 0.65em; }
-.md { font-size: 1.15rem; line-height: 2.4; }
+.lg { font-size: 1.35rem; }
+.lg .cap { border-radius: 0.32em; padding: 0.32em 0.65em; }
+.md { font-size: 1.1rem; }
 .sm { font-size: 0.92rem; }
 .sm .cap { padding: 0.18em 0.45em; }
 .then { color: {muted}; font-size: {sm}; }
@@ -121,7 +122,7 @@ a { color: {accent}; text-decoration: none; }
 .row-body { font-size: {sm}; color: {muted}; line-height: 1.6; }
 .list { margin: 0 0 {gap} 0; }
 .item { padding: {s1} 0; line-height: 2; }
-.item-name { display: inline-block; width: 9.5rem; }
+.item-name { display: inline-block; width: 13.5rem; }
 .num { font-weight: bold; color: {accent}; }
 .hint { font-size: {sm}; color: {muted}; font-weight: normal; }
 
@@ -358,26 +359,45 @@ def page(body):
 
 # ----- the before/after pictures ------------------------------------------------
 
-PICTURE = ["one", "two", "three", "four"]
-PICTURE_MARKS = {
-    "add_line_after": ({1: "cur"}, {2: "new"}),
-    "add_line_before": ({1: "cur"}, {1: "new"}),
-    "duplicate_line": ({1: "cur"}, {2: "new"}),
-    "delete_line": ({1: "gone"}, {}),
-    "swap_line_up": ({1: "cur"}, {0: "new"}),
-    "swap_line_down": ({1: "cur"}, {2: "new"}),
-    "join_lines": ({1: "cur", 2: "cur"}, {1: "new"}),
+CARET = "\u258f"   # where the cursor is, in a picture
+LINES = ["one", "two", "three", "four"]
+# skill: (lines, row, col, marks before, marks after); marks highlight rows
+PICTURES = {
+    "add_line_after": (LINES, 1, 1, {1: "cur"}, {2: "new"}),
+    "add_line_before": (LINES, 1, 1, {1: "cur"}, {1: "new"}),
+    "duplicate_line": (LINES, 1, 1, {1: "cur"}, {2: "new"}),
+    "delete_line": (LINES, 1, 1, {1: "gone"}, {}),
+    "swap_line_up": (LINES, 1, 1, {1: "cur"}, {0: "new"}),
+    "swap_line_down": (LINES, 1, 1, {1: "cur"}, {2: "new"}),
+    "join_lines": (LINES, 1, 1, {1: "cur", 2: "cur"}, {1: "new"}),
+    "delete_word_back": (["git git pull"], 0, 8, {0: "cur"}, {0: "new"}),
+    "delete_word_forward": (["git git pull"], 0, 3, {0: "cur"}, {0: "new"}),
+    "delete_to_eol": (["port=8000  # old"], 0, 9, {0: "cur"}, {0: "new"}),
+    "delete_to_bol": (["$ git pull"], 0, 2, {0: "cur"}, {0: "new"}),
+    "upper_case": (["debug=false"], 0, 2, {0: "cur"}, {0: "new"}),
+    "lower_case": (["IMPORT os"], 0, 2, {0: "cur"}, {0: "new"}),
+    "transpose": (["retrun x"], 0, 4, {0: "cur"}, {0: "new"}),
 }
+PICTURE = LINES
 
 
 def picture(skill_id):
-    """Before and after, side by side, drawn by the simulator: it can't be wrong."""
-    before = edits.Buffer(PICTURE, 1, 1)
+    """Before and after, side by side, drawn by the simulator: it can't be wrong.
+
+    Pictures of edits inside a line show the cursor.
+    """
+    if skill_id not in PICTURES:
+        return ""
+    lines, row, col, marks_before, marks_after = PICTURES[skill_id]
+    before = edits.Buffer(lines, row, col)
     after = edits.apply(skill_id, before)
-    marks_before, marks_after = PICTURE_MARKS[skill_id]
-    return columns([('<span class="cell label">Before</span>', 6, before.lines, marks_before),
+    shown = list(before.lines)
+    if len(lines) == 1:
+        shown[row] = shown[row][:col] + CARET + shown[row][col:]
+    width = max(11, max(len(line) for line in shown + after.lines) + 1)
+    return columns([('<span class="cell label">Before</span>', 6, shown, marks_before),
                     ('<span class="cell label">After</span>', 5, after.lines, marks_after)],
-                   width=11, gap=4)
+                   width=width, gap=4)
 
 
 # ----- screens -----------------------------------------------------------------
@@ -444,7 +464,7 @@ def _home(coach):
         record = p["chapters"].get(ch.id, {})
         extra = ""
         if record.get("done"):
-            strengths = [leitner.strength(p, s.id, questions.FORMATS) for s in ch.skills]
+            strengths = [leitner.strength(p, s.id, course.formats(s.id)) for s in ch.skills]
             extra = '<div class="row-body">%s%sStrength</div>' % (
                 meter(sum(strengths) / len(strengths), 10), NBSP * 2)
         out.append(row('<span class="num">%d</span>%s%s%s<span class="hint">%d shortcuts, '
@@ -475,7 +495,8 @@ def _intro(coach):
     out.append(section("You'll learn"))
     out.append(item_list([item(s.title, small_keys(coach.shortcuts.caps(s.id)))
                           for s in ch.skills]))
-    out.append(paragraph("Then a quiz and a short challenge. About %d minutes." % ch.minutes,
+    finale = "a speed round" if ch.challenge == "speed" else "a short challenge"
+    out.append(paragraph("Then a quiz and %s. About %d minutes." % (finale, ch.minutes),
                          "muted small"))
     out.append(actions(_platform(coach), "Start", "next"))
     out.append(footer(link("Home", "home")))
@@ -533,7 +554,7 @@ def _step(coach):
     out = [header("%s, step %d of %d" % (ch.title, coach.step_index + 1, len(ch.skills)),
                   _step_states(coach)),
            title(esc(s.title)),
-           lead(esc(s.action))]
+           lead(rich(s.action))]
     if coach.step_done:
         fb = coach.feedback or {}
         last = (" in %.1f s" % fb["seconds"]) if fb.get("seconds") is not None else ""
@@ -542,9 +563,9 @@ def _step(coach):
             last, ", with the keys shown" if coach.hinted else "",
             ' <span class="accent">New best!</span>' if fb.get("best") else "")))
         out.append(section("Why it's worth it"))
-        out.append(paragraph(esc(s.why)))
+        out.append(paragraph(rich(s.why)))
         out.append(section("A good habit"))
-        out.append(paragraph(esc(s.habit)))
+        out.append(paragraph(rich(s.habit)))
         out.append(actions(_platform(coach), "Next", "next"))
         out.append(footer(link("Home", "home")))
         return "".join(out)
@@ -559,7 +580,7 @@ def _step(coach):
     elif coach.rep == 1 or coach.hinted:
         out.append(keys(chords, "md"))
     else:
-        hook = ('<br><span class="muted">%s</span>' % esc(s.hint)) \
+        hook = ('<br><span class="muted">%s</span>' % rich(s.hint_for(_platform(coach)))) \
             if getattr(coach, "show_hook", False) else ""
         out.append(callout("", "From memory now.",
                            "Press the keys without looking. Stuck? %s, or %s.%s" % (
@@ -580,7 +601,9 @@ def _runner_crumb(coach):
     return {"warmup": "Warm-up from earlier chapters, %d of %d" % (i, n),
             "quiz": "%s quiz, question %d of %d" % (
                 coach.chapter.title if coach.chapter else "", i, n),
-            "review": "Review, question %d of %d" % (i, n)}.get(r["kind"],
+            "review": "Review, question %d of %d" % (i, n),
+            "speed": "%s speed round, %d of %d" % (
+                coach.chapter.title if coach.chapter else "", i, n)}.get(r["kind"],
                                                              "Practice, question %d" % i)
 
 
@@ -623,14 +646,17 @@ def _runner(coach):
     q = coach.question
     answered = coach.answered
     out = [header(_runner_crumb(coach), _runner_states(coach))]
+    speed = coach.screen == "speed"
     if q.format == "do":
-        out.append(title("Show me", "question"))
+        out.append(title("Go" if speed else "Show me", "question"))
         out.append(paragraph(rich(q.prompt), "task"))
-        if coach.hinted or answered:
+        if coach.hinted or (answered and not speed):
             out.append(keys(coach.shortcuts.caps(q.skill), "md"))
         if not answered:
-            out.append(paragraph("The file is open on the left. Use the shortcut, no menus. %s"
-                                 % link("Show the keys", "hint"), "muted"))
+            out.append(paragraph(
+                "As fast as you can: the clock is running." if speed else
+                "The file is open on the left. Use the shortcut, no menus. %s"
+                % link("Show the keys", "hint"), "muted"))
             out.append(_feedback(coach))
         elif answered["correct"]:
             sk, _ = course.skill(q.skill)
@@ -663,7 +689,7 @@ def _runner(coach):
         else:
             out.append(callout("danger", "Not this time.",
                                "%s It comes back soon." % esc(q.explain)))
-    if answered:
+    if answered and not speed:
         out.append(actions(_platform(coach), "Next", "next"))
     out.append(footer(link("Skip", "skip"), link("Home", "home")))
     return "".join(out)
@@ -699,8 +725,15 @@ def _summary(coach):
            title("%d of %d" % (record.get("right", 0), record.get("asked", 0)), "display"),
            lead("quiz questions right"),
            section("How well you know them"),
-           item_list([item(s.title, meter(leitner.strength(p, s.id, questions.FORMATS)))
+           item_list([item(s.title, meter(leitner.strength(p, s.id, course.formats(s.id))))
                       for s in ch.skills])]
+    seconds = getattr(coach, "round_seconds", None)
+    if seconds is not None:
+        out.append(section("Speed round"))
+        out.append(paragraph("%d shortcuts in %.1f seconds.%s" % (
+            len(ch.skills), seconds, ' <span class="accent">Your best yet!</span>'
+            if getattr(coach, "round_best", False) else " Your best is %.1f." %
+            record.get("best_round", seconds))))
     soon = len(leitner.due(p, p["chapters_done"], coach.day + 1))
     out.append(section("What happens next"))
     out.append(paragraph("%d question%s come%s back tomorrow, the ones you're least sure of "
@@ -742,7 +775,8 @@ def placeholder(coach, phase):
         text = "Answer in the coach: press%s" % "".join(_cap(n) for n in "1234")
     elif coach.screen == "home":
         text = "Press%sto %s" % (enter, "carry on where you left off"
-                                 if coach._resume_point() else "start chapter 1")
+                                 if coach._resume_point() else
+                                 "start chapter %d" % coach.next_chapter().number)
     elif phase == "next":
         text = "Press%sto go on" % enter
     else:
@@ -760,6 +794,7 @@ SCREENS = {
     "quiz": _runner,
     "review": _runner,
     "practice": _runner,
+    "speed": _runner,
     "challenge": _challenge,
     "summary": _summary,
     "review_done": _message("Review done", "Everything due is reviewed. The ones you missed come "

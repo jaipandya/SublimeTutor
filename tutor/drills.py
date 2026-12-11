@@ -331,6 +331,226 @@ def join_lines(rng, level, track):
                  "join", marks=[split, split + 1])
 
 
+# ----- chapter 2: words ---------------------------------------------------------
+
+def _tokens(line):
+    """(start, end) of each word: letters, digits and underscores."""
+    out, i = [], 0
+    while i < len(line):
+        if edits._kind(line[i]) == "word":
+            j = i
+            while j < len(line) and edits._kind(line[j]) == "word":
+                j += 1
+            out.append((i, j))
+            i = j
+        else:
+            i += 1
+    return out
+
+
+def _all_lines(track):
+    out = []
+    for kit in kits(track, "pool"):
+        out.extend((kit, line) for line in kit.pool)
+    for kit in kits(track, "ordered"):
+        for seq in kit.ordered:
+            out.extend((kit, line) for line in seq)
+    return out
+
+
+def _word_drill(rng, level, track, skill, make):
+    """Break one line of a real file, so that the skill fixes it exactly.
+
+    make(rng, line) returns (broken line, cursor column, task) or None. The
+    exercise is kept only if the simulator turns the broken line back into
+    the original.
+    """
+    for _ in range(200):
+        kit, line = rng.choice(_all_lines(track))
+        made = make(rng, line)
+        if not made:
+            continue
+        broken, col, task = made
+        around = [l for _, l in _all_lines(track) if _ is kit and l != line]
+        context = rng.sample(around, min(len(around), 2 + level)) if around else []
+        split = rng.randint(0, len(context))
+        lines = context[:split] + [broken] + context[split:]
+        start = edits.Buffer(lines, split, col)
+        expected = edits.apply(skill, start)
+        if expected.lines[split] != line or len(set(lines)) != len(lines):
+            continue
+        return Drill(skill, start, expected, [split], task, NOTES[skill], 1, kit.file,
+                     kit.syntax)
+    raise RuntimeError("no %s exercise for %s" % (skill, track))
+
+
+def _repeat_word(rng, line):
+    """A word typed twice: 'git push origin origin main'."""
+    words = [t for t in _tokens(line) if t[1] - t[0] >= 2]
+    choices = [t for t in words if t[1] < len(line) and line[t[1]] == " "]
+    if not choices:
+        return None
+    a, b = rng.choice(choices)
+    word = line[a:b]
+    return line[:b] + " " + word + line[b:], word
+
+
+def _delete_word_back(rng, line):
+    made = _repeat_word(rng, line)
+    if not made:
+        return None
+    broken, word = made
+    # The cursor right after the repeat and its space: one press removes both
+    col = broken.index(" " + word + " ", ) + len(word) + 2 if (" " + word + " ") in broken \
+        else None
+    if col is None:
+        return None
+    return broken, col, "%s is typed twice. Delete the repeat before the cursor." % code(word)
+
+
+def _delete_word_forward(rng, line):
+    made = _repeat_word(rng, line)
+    if not made:
+        return None
+    broken, word = made
+    at = broken.find(word + " " + word)
+    if at < 0:
+        return None
+    return broken, at + len(word), "%s is typed twice. Delete the repeat after the cursor." % (
+        code(word))
+
+
+COMMENT = {"Python": ("#", ""), "Bash": ("#", ""), "YAML": ("#", ""),
+           "JavaScript": ("//", ""), "SQL": ("--", ""), "CSS": ("/*", " */")}
+LEFTOVERS = ["TODO: remove", "old value", "temporary", "debug only", "FIXME"]
+
+
+def _comment_mark(syntax):
+    for name, mark in COMMENT.items():
+        if name in syntax:
+            return mark
+    return ("#", "")
+
+
+def _delete_to_eol_factory(syntax_of):
+    def make(rng, line):
+        start, end = _comment_mark(syntax_of(line))
+        junk = "  %s %s%s" % (start, rng.choice(LEFTOVERS), end)
+        return line + junk, len(line), "Delete the leftover comment at the end of the line."
+    return make
+
+
+# The prompt a line would be pasted with, from a terminal, a REPL or a diff
+# Each has more than one word, so deleting one word can't remove it all
+PROMPTS = {"Bash": "deploy@web-1:~$ ", "Python": "In [3]: ", "SQL": "app=# ",
+           "JavaScript": "node> "}
+
+
+def _delete_to_bol_factory(syntax_of):
+    def make(rng, line):
+        return _delete_to_bol(rng, line, syntax_of(line))
+    return make
+
+
+def _delete_to_bol(rng, line, syntax):
+    if line.startswith((" ", "-", "#", "$", ">", "+")):
+        return None
+    prompt = next((p for name, p in PROMPTS.items() if name in syntax), None)
+    if not prompt:
+        return None
+    return prompt + line, len(prompt), (
+        "This line was pasted with its %s prompt. Delete everything before the cursor."
+        % code(prompt.strip()))
+
+
+def _upper_case(rng, line):
+    words = [t for t in _tokens(line)
+             if line[t[0]:t[1]].isupper() and any(c.isalpha() for c in line[t[0]:t[1]])
+             and t[1] - t[0] >= 2]
+    if not words:
+        return None
+    a, b = rng.choice(words)
+    word = line[a:b]
+    broken = line[:a] + word.lower() + line[b:]
+    return broken, rng.randint(a + 1, b - 1), "%s should be upper case, like the rest. Change it." % (
+        code(word.lower()))
+
+
+def _lower_case(rng, line):
+    words = [t for t in _tokens(line)
+             if line[t[0]:t[1]].islower() and t[1] - t[0] >= 3]
+    if not words:
+        return None
+    a, b = rng.choice(words)
+    word = line[a:b]
+    broken = line[:a] + word.upper() + line[b:]
+    return broken, rng.randint(a + 1, b - 1), "Caps Lock was on for %s. Make it lower case again." % (
+        code(word.upper()))
+
+
+def _transpose(rng, line):
+    words = [t for t in _tokens(line) if t[1] - t[0] >= 4
+             and line[t[0]:t[1]].isalpha()]
+    if not words:
+        return None
+    a, b = rng.choice(words)
+    i = rng.randint(a + 1, b - 2)
+    if line[i] == line[i + 1]:
+        return None
+    broken = line[:i] + line[i + 1] + line[i] + line[i + 2:]
+    typo = broken[a:b]
+    return broken, i + 1, "Fix the typo in %s: the cursor is between the swapped letters." % (
+        code(typo))
+
+
+NOTES = {
+    "delete_word_back": "delete the word before",
+    "delete_word_forward": "delete the word after",
+    "delete_to_eol": "delete to the end",
+    "delete_to_bol": "delete to the start",
+    "upper_case": "upper case",
+    "lower_case": "lower case",
+    "transpose": "swap",
+}
+
+
+def _syntax_of_kit_line(track):
+    syntax = {}
+    for kit, line in _all_lines(track):
+        syntax.setdefault(line, kit.syntax)
+    return lambda line: syntax.get(line, PLAIN)
+
+
+def delete_word_back(rng, level, track):
+    return _word_drill(rng, level, track, "delete_word_back", _delete_word_back)
+
+
+def delete_word_forward(rng, level, track):
+    return _word_drill(rng, level, track, "delete_word_forward", _delete_word_forward)
+
+
+def delete_to_eol(rng, level, track):
+    return _word_drill(rng, level, track, "delete_to_eol",
+                       _delete_to_eol_factory(_syntax_of_kit_line(track)))
+
+
+def delete_to_bol(rng, level, track):
+    return _word_drill(rng, level, track, "delete_to_bol",
+                       _delete_to_bol_factory(_syntax_of_kit_line(track)))
+
+
+def upper_case(rng, level, track):
+    return _word_drill(rng, level, track, "upper_case", _upper_case)
+
+
+def lower_case(rng, level, track):
+    return _word_drill(rng, level, track, "lower_case", _lower_case)
+
+
+def transpose(rng, level, track):
+    return _word_drill(rng, level, track, "transpose", _transpose)
+
+
 GENERATORS = {
     "add_line_after": add_line_after,
     "add_line_before": add_line_before,
@@ -339,6 +559,13 @@ GENERATORS = {
     "swap_line_up": swap_line_up,
     "swap_line_down": swap_line_down,
     "join_lines": join_lines,
+    "delete_word_back": delete_word_back,
+    "delete_word_forward": delete_word_forward,
+    "delete_to_eol": delete_to_eol,
+    "delete_to_bol": delete_to_bol,
+    "upper_case": upper_case,
+    "lower_case": lower_case,
+    "transpose": transpose,
 }
 
 
