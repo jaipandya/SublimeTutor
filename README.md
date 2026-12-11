@@ -1,7 +1,7 @@
 Sublime Tutor
 ==============
 
-![Sublime Tutor Screenshot](https://raw.githubusercontent.com/jaipandya/SublimeTutor/gh-pages/images/screenshots/sublimetutor1.jpg)
+![The first Sublime Tutor lesson in Sublime Text, with Goto Anything open](https://raw.githubusercontent.com/jaipandya/SublimeTutor/gh-pages/images/preview.png)
 
          _______. __    __  .______    __       __  .___  ___.  _______
         /       ||  |  |  | |   _  \  |  |     |  | |   \/   | |   ____|
