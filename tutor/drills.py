@@ -1301,13 +1301,18 @@ def _find_snippet(rng, track, whole_only=False):
 
 
 def _find_drill(skill, rng, track, task, steps, play, at_word=True, whole_only=True,
-                any_match=False):
+                any_match=False, select_last=False):
     file, syntax, _, lines, word, new = _find_snippet(rng, track, whole_only)
     kit_syntax = SYNTAX[syntax]
     start = edits.Buffer(list(lines), 0, 0, syntax=kit_syntax)
     hits = edits._occurrences(start, word, True)
     first = start.point(hits[0])
-    if at_word:
+    if select_last:
+        # The last one selected: from inside a word, going back finds that
+        # same word first
+        first = start.point(hits[-1])
+        start.select([(first, start.point(hits[-1] + len(word)))])
+    elif at_word:
         start.cursor(first[0], first[1] + rng.randint(1, len(word) - 1))
     fill = lambda x: tuple(p.replace("{word}", word).replace("{new}", new)
                            if isinstance(p, str) else p for p in x)
@@ -1352,10 +1357,10 @@ def find_next(rng, level, track):
 def find_prev(rng, level, track):
     drill = _find_drill(
         "find_prev", rng, track,
-        "Use the word at the cursor for searching, then jump back to where it was used "
+        "{word} is selected. Use it for searching, then jump back to where it was used "
         "before: Find previous.",
         [("skill", "use_selection_for_find", 1), ("skill", "find_prev", 1)],
-        [("skill", "use_selection_for_find"), ("skill", "find_prev")])
+        [("skill", "use_selection_for_find"), ("skill", "find_prev")], select_last=True)
     return drill
 
 

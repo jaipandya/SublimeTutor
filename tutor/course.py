@@ -449,7 +449,10 @@ FIND = Chapter(
               "In the Replace panel, replaces every match with what you typed.",
               "Rename something across a whole file in one go.",
               "Check the match count in the panel before replacing everything.",
-              "Replaced", "Return, with two modifiers, in the Replace panel."),
+              "Replaced", "Return, with two modifiers, in the Replace panel.",
+              clash={"osx": "Window managers such as Rectangle, and Raycast's window commands, "
+                     "often use Ctrl+Option+Return to fill the screen. If nothing happens "
+                     "here, click Replace All in the panel, or press Skip."}),
     ],
 )
 

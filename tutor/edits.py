@@ -820,7 +820,9 @@ def find_text(b, text, forward=True, after=None):
     if forward:
         nxt = next((i for i in found if i >= here), found[0])
     else:
-        nxt = next((i for i in reversed(found) if i + len(text) <= here), found[-1])
+        # Measured in Sublime Text: going back finds the last match that
+        # starts before the cursor, so from inside a word it is that word
+        nxt = next((i for i in reversed(found) if i < here), found[-1])
     b.select([(b.point(nxt), b.point(nxt + len(text)))])
     b.find = (text, False)
     return b

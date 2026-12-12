@@ -102,6 +102,8 @@ class SublimeTutorListener(sublime_plugin.EventListener):
             return
         if element in driver.OVERLAY_INPUTS:
             session.overlay_opened(element, view)
+        elif element == "replace:input:replace":
+            session.replace_field(view)
         elif element is None:
             # A file has the keyboard again: the overlay is closed
             session.overlay_open = False

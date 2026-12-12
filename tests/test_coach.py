@@ -31,6 +31,14 @@ class EditTests(unittest.TestCase):
         self.assertEqual(edits.add_line_before(B(["  a", "b"], 1, 1)), B(["  a", "  ", "b"], 1, 2))
         self.assertEqual(edits.add_line_before(B(["a", "b"], 0, 1)), B(["", "a", "b"], 0, 0))
 
+    def test_find_previous_from_inside_a_word_selects_that_word(self):
+        # Measured live: Cmd+E with the cursor inside the first "users", then
+        # Find previous, selects that "users" rather than wrapping to the last
+        b = edits.use_selection_for_find(B(["a users", "users"], 0, 4))
+        self.assertEqual(edits.find_prev(b).regions(), [((0, 2), (0, 7))])
+        b = edits.use_selection_for_find(edits.find_prev(b))
+        self.assertEqual(edits.find_prev(b).regions(), [((1, 0), (1, 5))])
+
     def test_duplicate_line(self):
         self.assertEqual(edits.duplicate_line(B(["a", "b"], 0, 1)), B(["a", "a", "b"], 1, 1))
 

@@ -308,11 +308,21 @@ class Session:
 
     def _effect_later(self, effect):
         token = self.token
+        waited = [effect["ms"]]
 
         def run():
-            if self.token == token and self.alive():
-                self.coach.action(effect["action"])
-                self.flush()
+            if not (self.token == token and self.alive()):
+                return
+            if self.window.active_panel() and waited[0] < AFTER_PASS_MS + 300:
+                # The learner is still in a panel: the Find panel passes the
+                # exercise as it selects the match, before their Return and
+                # Escape. Move on once it closes, or once it has been tidied
+                # away, so those keys don't land in the next exercise
+                waited[0] += 100
+                sublime.set_timeout(run, 100)
+                return
+            self.coach.action(effect["action"])
+            self.flush()
         sublime.set_timeout(run, effect["ms"])
 
     def _effect_phase(self, effect):
@@ -394,6 +404,19 @@ class Session:
             # Goto exercises end in another file, which reports no edits here
             self.schedule_check()
         sublime.set_timeout(self.keep_keyboard, KEYBOARD_CHECK_MS)
+
+    def replace_field(self, view):
+        """The Replace panel's second field has the keyboard.
+
+        It keeps the text from last time, and Tab puts the cursor after it, so
+        typing the new name as the exercise says would add to the old one.
+        In a replace exercise the old text is selected, and typing replaces it.
+        """
+        question = getattr(self.coach, "question", None)
+        playing = (getattr(self.coach, "drill", None), getattr(question, "drill", None))
+        if any(d is not None and d.skill == "replace_all" for d in playing) and view.size():
+            view.sel().clear()
+            view.sel().add(sublime.Region(0, view.size()))
 
     def overlay_opened(self, element, view):
         """Record the command that opened an overlay, once its text is in place.
