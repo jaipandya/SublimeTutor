@@ -5,8 +5,47 @@ Thank you for helping to improve Sublime Tutor! This page explains how the
 repository is organized and how to check your changes.
 
 
-How the lessons are made
--------------------------
+How the coach is made
+----------------------
+
+Sublime Tutor 3 is an interactive coach. Its code is in `tutor/`, and most
+of it is plain Python that runs without Sublime Text, so it can be tested:
+
+* `course.py` - the chapters and the words: what each shortcut does, why it
+  is worth learning, a habit, and a hint that doesn't give the keys away.
+* `drills.py` - makes the exercises, from real files for each kind of work
+  (Python, web, ops), and checks them.
+* `edits.py` - what each shortcut does to the text, so an exercise knows the
+  result it wants. Each one is checked against the real command (see below).
+* `questions.py`, `leitner.py` - quiz questions and spaced repetition.
+* `flow.py` - the coach: what happens on each screen and after each try.
+* `render.py` - draws the coach panel from a small design system: spacing,
+  type and color tokens, and a few components. Screens use only those.
+* `driver.py` and `sublime_tutor.py` - the thin part that talks to Sublime
+  Text: it loads exercises into the practice file and tells the coach what
+  you did.
+
+The coach notices key presses with key bindings that ask the plugin and then
+let the key through to Sublime Text's own binding. They are generated, with
+the rest of the key bindings, by `python3 tools/build.py`.
+
+Every shortcut in `source/shortcuts.json` is either taught by a chapter or
+listed in `course.NOT_TAUGHT` with the reason; a test checks it.
+
+### Checking against the real editor
+
+`tools/live_test.py` (macOS only) runs every generated exercise through the
+real commands, then plays a chapter with real key presses:
+
+    python3 tools/live_test.py --chapter lines --track mix --shots /tmp/shots
+
+It needs the Accessibility permission for your terminal, takes over the
+keyboard while it runs, and restores your progress when it ends. Don't type
+while it runs.
+
+
+How the 2.0 lessons are made
+-----------------------------
 
 All changes, for every platform, go to the `main` branch.
 
@@ -70,7 +109,11 @@ Releasing
 ----------
 
 1. Add a release note in `messages/` and list it in `messages.json`.
-2. Tag the release with a plain version number, such as `2.0.0`.
+2. Tag the release with a plain version number, such as `3.0.0`.
+
+Version 3 needs Sublime Text 4 build 4213 or later. When it is released, the
+channel entry should serve 2.x tags to builds 4000 to 4212 and 3.x tags to
+4213 and later.
 
 Releases up to 1.0.8 used platform prefixes, such as `osx-1.0.8` and
 `win-1.0.8`, and target Sublime Text 3. Version 2.0.0 and later are written

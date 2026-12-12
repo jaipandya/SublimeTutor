@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""Play chapter 1 in the real Sublime Text, with real key presses.
+"""Play a chapter in the real Sublime Text, with real key presses.
 
-    python3 tools/live_test.py [--shots DIR]
+    python3 tools/live_test.py [--chapter ID] [--track TRACK] [--shots DIR]
 
 macOS only. It needs Sublime Text 4 (build 4213 or later) with this
 repository installed as the "Sublime Tutor" package, and the Accessibility

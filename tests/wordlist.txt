@@ -5,6 +5,7 @@ api
 backtick
 cmd
 crontab
+crontabs
 css
 ctrl
 def

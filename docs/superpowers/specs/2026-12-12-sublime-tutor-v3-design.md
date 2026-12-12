@@ -153,13 +153,14 @@ open: tags are global, and the channel serves any tag to Sublime Text 4.
 When 3.0 is ready, the channel entry changes to serve 2.x to builds
 4000–4212 and 3.x to 4213 and later.
 
-## Open after chapter 1
+## Status
 
-- The owner's feedback on chapter 1.
-- Whether the 2.0 Markdown lessons stay as a reference.
-- Chapters 2 onward.
+All ten chapters are built: 82 shortcuts. Every other shortcut in
+`source/shortcuts.json` is listed in `course.NOT_TAUGHT` with the reason.
+The 2.0 Markdown lessons stay in `tutorial/` as a reference to read; the
+coach doesn't open them.
 
-## What we learned building chapter 1
+## What we learned building it
 
 Checked in Sublime Text 4 build 4215 on macOS. Keep these in mind; each one
 cost several tries to find.
@@ -225,20 +226,38 @@ cost several tries to find.
 - Keys go to the frontmost Sublime Text window, so the test brings the tutor
   window to the front before each press.
 
-## Plan for the remaining chapters
+### Later chapters
 
-Built in order of the machinery they need, each committed with unit tests,
-the edits check and a live run before the next:
+- Opening the command palette or Goto Anything runs no command a plugin
+  hears about. Its input field becoming active does: `on_activated` with
+  `view.element()` of `command_palette:input` or `goto_anything:input`.
+- On macOS, Cmd+1 to 9 pick a tab (`select_by_index`); Ctrl+1 to 4 focus a
+  group.
+- Expand Selection to brackets selects the innermost pair around the
+  cursor, so an exercise never puts the cursor inside an inner pair.
+- Fold by level may fold more than the top-level blocks: the check counts
+  at least as many folds as functions.
+- Paste from history reads `Default.paste_from_history.g_clipboard_history`,
+  which an exercise can fill. `set_reference_document` gives a file a saved
+  version, so the diff markers, Next change and Revert work on it.
+- Launchers such as Raycast and Alfred often take Cmd+Shift+Space, and macOS
+  input sources take Ctrl+Space: the keys never reach Sublime Text. Those
+  steps say so (`Skill.clash`), and the live test runs those commands
+  instead of pressing the keys.
 
-1. More text edits (delete word, to line end and start, case, sort, indent,
-   comment): the 2.0 "Editing text" shortcuts chapter 1 doesn't cover.
-2. Selections (line, word, brackets, matching bracket, line start and end).
-3. Multiple cursors (next occurrence, skip, all occurrences, split into
-   lines, column selection), with typing.
-4. Find and replace (find panel, next, all, replace all, incremental).
-5. Goto Anything (files in a small project, symbols, lines, jump back).
-6. Panes and tabs (tabs, groups, layouts, reopen a closed tab).
-7. Make it yours (command palette, settings, key bindings).
+### Reloads and restarts
 
-A coverage test lists every shortcut in source/shortcuts.json as taught by a
-chapter or left out on purpose, with the reason.
+- After a plugin reload, the old session's timers keep running, from the
+  old code. Each session stamps the window with its own token and stops
+  when the window has a newer one; without that, an old session drew its
+  old screen over the new one four times a second.
+- After a restart, Sublime Text restores the practice file but not the
+  coach: HTML sheets aren't saved. Adopting a window makes a new coach, and
+  keeps only one.
+
+### Live testing
+
+- A two-step shortcut is cancelled by any command run between its keys,
+  including the one that brings the tutor window to the front.
+- The live test takes over the keyboard and brings Sublime Text to the front
+  for every key press: nobody can use the Mac while it runs.

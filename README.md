@@ -27,48 +27,75 @@ found vimtutor to be of great help. In my early days with Sublime Text, I was
 looking for a similar solution which could interactively teach new shortcuts
 inside the editor itself.
 
-This tutorial is inspired by the classic vimtutor. You will learn some handy
-shortcuts to work with Sublime Text 4. By the end of this tutorial, you will
-be familiar with the most important and frequently used shortcuts and features
-of Sublime Text.
+This tutor is inspired by the classic vimtutor, and it works the same way:
+you learn each shortcut by using it. Sublime Tutor opens a window with a
+practice file on the left and a coach on the right. The coach gives you a
+small, real task, such as "duplicate this line" or "rename every `rows`",
+and watches you do it in the editor. It notices which keys you pressed, tells
+you when it worked, and moves on.
 
-The tutorial uses spaced repetition to make sure that your newly acquired
-skills stick.
+
+How it teaches
+---------------
+
+* **Learn by doing.** Every shortcut has three short exercises: the first
+  with the keys shown, the second with a reminder, and the third from
+  memory.
+* **Real files.** Exercises use the kind of files you work with: Python,
+  JavaScript and CSS, SQL, shell scripts, Dockerfiles, CI workflows and
+  crontabs. Pick Python, web, ops or a mix when you start.
+* **Quizzes.** Each chapter ends with questions that ask you to do it, to
+  name the keys, to say what a shortcut does, or to predict what a shortcut
+  will do to a line.
+* **Spaced repetition.** Shortcuts you've learnt come back in a warm-up at
+  the start of later chapters, and in a daily review, at growing intervals,
+  so they stay with you. The ones you miss come back sooner.
+* **A finale.** Chapters end with a speed round against your own best time,
+  or a messy file to tidy with what you've just learnt.
 
 
 What you will learn
 --------------------
 
-1. **Goto Anything** - open files, jump to symbols and lines
-2. **Editing text** - insert, delete, move, sort, duplicate, indent and
-   comment lines, change case, paste from history and auto complete
-3. **Selection** - multiple cursors, column selection, and selecting by word,
-   line, brackets, indentation and scope
-4. **Navigation** - Goto Symbol in Project, Goto Definition and Goto
-   Reference, jumping back and forward, and code folding
-5. **Find / Replace** - the Find and Replace panels, incremental find, quick
-   find and Find in Files
-6. **Tabs, splits and layouts** - tab multi-select, split views and column
-   layouts
-7. **Tracking your changes** - diff markers, the inline diff and reverting a
-   single change
-8. **Other commands** - settings, key bindings, the Python console, the
-   command palette and Package Control
+Ten chapters, 82 shortcuts, about two and a quarter hours in all:
 
-The tutorial comes in three editions, for macOS, Windows and Linux, each with
-the right shortcuts for that platform. Sublime Tutor opens the one for your
-computer. You can also read them on GitHub: [macOS](tutorial/macos/README.md),
+1. **Lines** - add, copy, delete, move and join whole lines
+2. **Words** - delete a word or the rest of a line, change case, swap
+   letters
+3. **Tidy code** - indent, comment out, sort and wrap lines, close HTML tags
+4. **Selections** - select a line, a string or what's inside brackets, and
+   jump to the matching bracket
+5. **Multiple cursors** - rename a variable, end every line, column
+   selection
+6. **Find and replace** - the Find panel, next and previous match, replace
+   all, quick find
+7. **Goto Anything** - open any file, jump to a function, a line or a
+   definition, and back
+8. **Panes and tabs** - switch, close and reopen tabs, split the window
+   into columns and move between them
+9. **Folding and changes** - fold code, and jump to, show and revert your
+   changes
+10. **Power tools** - the command palette, the console, spell check, paste
+    history, completions and Find in Files
+
+The coach shows the shortcuts for your computer: macOS, Windows or Linux.
+Your progress is saved, so you can stop after any exercise and carry on
+later.
+
+The step-by-step lessons of Sublime Tutor 2 are still here to read, in three
+editions: [macOS](tutorial/macos/README.md),
 [Windows](tutorial/windows/README.md) and [Linux](tutorial/linux/README.md).
 
 
 Requirements
 -------------
 
-Sublime Text 4. You can download it from https://www.sublimetext.com/download.
+Sublime Text 4, build 4213 or later. You can download it from
+https://www.sublimetext.com/download.
 
-Every shortcut in the tutorial has been checked against the key bindings that
-ship with Sublime Text 4 (build 4215). Sublime Text 3 is no longer covered:
-some of its shortcuts are different.
+Every shortcut has been checked against the key bindings that ship with
+Sublime Text 4 (build 4215), and every exercise against the real commands.
+Sublime Text 3 is no longer covered.
 
 
 Installation
@@ -113,7 +140,13 @@ Sublime Tutor doesn't add a keyboard shortcut of its own. To start it with
 `Preferences: Sublime Tutor Key Bindings` in the command palette, copy the
 example binding into your key bindings file and save it.
 
-The tutorial opens in a new window. Follow the instructions in its first page.
+The tutor opens in a new window. Pick the kind of work you do, and press
+Return to start the first chapter.
+
+A few shortcuts use keys that other programs often take first, such as
+Cmd+Shift+Space (launchers like Raycast and Alfred) and Ctrl+Space (switching
+input sources). The coach says so on those steps. If nothing happens when you
+press them, change the other program's hotkey or skip the exercise.
 
 
 Symbols used in this guide

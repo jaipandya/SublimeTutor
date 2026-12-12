@@ -24,8 +24,10 @@ Ctrl + Alt + K (Ctrl + Option + K on macOS), pick
 "Preferences: Sublime Tutor Key Bindings" in the command palette, copy the
 example binding into your key bindings file and save it.
 
-The tutorial is written for Sublime Text 4 and comes in three editions, for
-macOS, Windows and Linux. Sublime Tutor opens the one for your computer.
+Sublime Tutor opens a window with a practice file and a coach. The coach
+gives you small, real tasks, watches you do them in the editor, and brings
+back what you've learnt until it sticks. It shows the shortcuts for your
+computer: macOS, Windows or Linux.
 
 If you have questions, please feel free to reach me at hello@jai.im. I run
 a small software consultancy company Mutables (https://www.mutables.co). In

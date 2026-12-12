@@ -1,0 +1,28 @@
+Sublime Tutor 3.0.0
+===================
+
+Sublime Tutor is now an interactive coach.
+
+- Learn by doing. Sublime Tutor opens a window with a practice file and a
+  coach. The coach gives you a small, real task, watches you do it in the
+  editor, and tells you when it worked.
+
+- Ten chapters, 82 shortcuts: lines, words, tidy code, selections, multiple
+  cursors, find and replace, Goto Anything, panes and tabs, folding and
+  changes, and power tools.
+
+- Real files. Exercises use Python, JavaScript and CSS, SQL, shell scripts,
+  Dockerfiles, CI workflows and crontabs. Pick the kind of work you do when
+  you start.
+
+- Quizzes, speed rounds and spaced repetition. Shortcuts you've learnt come
+  back in warm-ups and a daily review, so they stay with you.
+
+Your progress is saved as you go. Sublime Tutor 3 needs Sublime Text 4,
+build 4213 or later.
+
+Start it from the command palette (Sublime Tutor: Start), or from the Help
+menu.
+
+If you come across an issue, please report it at
+https://github.com/jaipandya/SublimeTutor/issues
