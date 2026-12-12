@@ -137,15 +137,8 @@ a.whole { color: {text}; }
           background-color: {surface}; line-height: 2; }
 .choice a { color: {text}; }
 .choice.caps { padding: {s3} {s4}; line-height: 2.3; }
-.choice.right { background-color: {success_cell}; }
-.choice.wrong { background-color: {danger_cell}; }
-.num.right { color: {success}; }
-.num.wrong { color: {danger}; }
-.num.dim { color: {muted}; }
-.faded .cap { color: {muted}; }
-.mark { font-size: {sm}; }
-.mark.right { color: {success}; font-weight: bold; }
-.mark.wrong { color: {danger}; font-weight: bold; }
+.choice.right { background-color: {success_bg}; }
+.choice.wrong { background-color: {danger_bg}; }
 .choice.dim { color: {muted}; }
 
 .code { font-family: monospace; font-size: {sm}; line-height: 1.6; padding: {s3} {s4};
@@ -345,15 +338,8 @@ def item_list(items):
 
 
 def choice(index, body, state="", clickable=True, caps=False):
-    """One answer. state: "right" (the answer), "wrong" (picked, not the
-    answer) or "dim" (neither); caps: the answer is keys, which need room."""
-    # minihtml has no ".a.b .c" selectors: the state goes on each part
-    mark = {"right": '%s<span class="mark right">&#10003;%sRight answer</span>' % (NBSP * 4, NBSP),
-            "wrong": '%s<span class="mark wrong">&#10007;%sYour answer</span>' % (NBSP * 4, NBSP)
-            }.get(state, "")
-    if state == "dim":
-        body = '<span class="faded">%s</span>' % body
-    inner = '<span class="num %s">%d</span>%s%s%s' % (state, index + 1, NBSP * 3, body, mark)
+    """One answer; caps: the answer is keys, which need more room."""
+    inner = '<span class="num">%d</span>%s%s' % (index + 1, NBSP * 3, body)
     return '<div class="choice %s%s">%s</div>' % (
         state, " caps" if caps else "", link(inner, "answer", index) if clickable else inner)
 
@@ -791,9 +777,6 @@ def _predict_choices(q, answered):
                 state = "right" if i == q.correct else \
                     "wrong" if i == answered["chosen"] else "dim"
             head = '<span class="num">%d</span>' % (i + 1)
-            if state in ("right", "wrong"):
-                head += '%s<span class="mark %s">%s</span>' % (
-                    NBSP, state, "&#10003;" if state == "right" else "&#10007;")
             cols.append((head if answered else link(head, "answer", i), 1,
                          q.choices[i]["lines"], {"all": state}))
         panels.append(columns(cols, width, gap=4))
