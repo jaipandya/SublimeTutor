@@ -79,6 +79,9 @@ Ten chapters, 82 shortcuts, about two and a quarter hours in all:
     history, completions and Find in Files
 
 The coach shows the shortcuts for your computer: macOS, Windows or Linux.
+Some keys are often taken by other programs, such as launchers, window
+managers and desktop switching: the coach says when, and what to do.
+
 Your progress is saved, so you can stop after any exercise and carry on
 later.
 

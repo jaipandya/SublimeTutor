@@ -31,8 +31,6 @@ class Coach:
         self.loaded_at = clock()
         self.progress = progress
         self.shortcuts = shortcuts
-        # Leave out the shortcuts that can't work on this platform
-        course.use_platform(shortcuts.platform)
         self.day = day
         self.rng = random.Random(seed)
         self.observing = observing  # whether key presses can be told apart from menus

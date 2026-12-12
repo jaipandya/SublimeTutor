@@ -49,7 +49,7 @@ class ResourceFileTests(unittest.TestCase):
     def test_observers_match_the_shortcut_table(self):
         table = tutorial.load_shortcuts()
         names = {"osx": "OSX", "windows": "Windows", "linux": "Linux"}
-        skills = [s.id for ch in course.CHAPTERS for s in ch.all_skills]
+        skills = [s.id for ch in course.CHAPTERS for s in ch.skills]
         for platform, file_name in names.items():
             shortcuts = keys.Shortcuts(table, platform)
             bindings = sublime_json.load(repo_path("Default (%s).sublime-keymap" % file_name))
@@ -61,7 +61,7 @@ class ResourceFileTests(unittest.TestCase):
             with self.subTest(platform=platform):
                 self.assertEqual(sorted(observed), sorted(skills))
                 for ch in course.CHAPTERS:
-                    for skill in ch.all_skills:
+                    for skill in ch.skills:
                         wanted = {keys.normalize_keys(shortcuts.keys(name))
                                   for name in (skill.id,) + skill.alternates
                                   if shortcuts.keys(name)}

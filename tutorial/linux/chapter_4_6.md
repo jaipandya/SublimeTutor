@@ -7,7 +7,7 @@ the bigger picture.
 * Fold - `Ctrl + Shift + [`
 * Unfold - `Ctrl + Shift + ]`
 * Fold everything at the first level - `Ctrl + K, Ctrl + 1`
-* Unfold everything - `Ctrl + K, Ctrl + J`
+* Unfold everything - `Ctrl + K, Ctrl + 0`
 
 You can also click the small arrows in the gutter, next to the line numbers, to
 fold and unfold a block.
@@ -26,7 +26,7 @@ Let's try this with the following HTML.
    the code gets folded.
 5. Select the lines from `<head>` down to `</head>` and press
    `Ctrl + Shift + [`. When some text is selected, exactly that text is folded.
-6. Finally, press `Ctrl + K, Ctrl + J` to unfold everything.
+6. Finally, press `Ctrl + K, Ctrl + 0` to unfold everything.
 
 ```html
 

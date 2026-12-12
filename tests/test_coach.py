@@ -12,7 +12,7 @@ from support import repo_path
 from tutor import course, drills, edits, flow, keys, leitner, questions, render, store
 
 TABLE = json.load(open(repo_path("source", "shortcuts.json"), encoding="utf-8"))
-SKILLS = [s.id for ch in course.CHAPTERS for s in ch.all_skills]
+SKILLS = [s.id for ch in course.CHAPTERS for s in ch.skills]
 SEEDS = range(300)
 
 
@@ -754,33 +754,8 @@ class RenderTests(unittest.TestCase):
 
 class CourseTests(unittest.TestCase):
 
-    def tearDown(self):
-        course.use_platform(None)
-
-    def test_a_shortcut_that_cant_work_is_left_out_on_that_platform_only(self):
-        left_out = {(s.id, p) for ch in course.CHAPTERS for s in ch.all_skills for p in s.not_on}
-        self.assertIn(("fold_all", "osx"), left_out)
-        for skill_id, platform in left_out:
-            self.assertIn(platform, keys.PLATFORMS)
-            for other in keys.PLATFORMS:
-                course.use_platform(other)
-                taught = {s.id for ch in course.CHAPTERS for s in ch.skills}
-                with self.subTest(skill=skill_id, platform=other):
-                    self.assertEqual(skill_id in taught, other != platform)
-
-    def test_a_mac_learner_is_never_asked_to_fold_everything(self):
-        for seed in SEEDS[:3]:
-            p = Player(platform="osx", seed=seed)
-            p.play_chapter(chapter="folding")
-            record = p.coach.progress["chapters"]["folding"]
-            self.assertTrue(record["done"])
-            seen = set(p.coach.progress["leitner"]) | set(p.coach.progress["best"])
-            self.assertTrue(seen)
-            self.assertFalse([i for i in seen if i.startswith("fold_all")], seen)
-            self.assertIn("unfold_all", {questions.split_item(i)[0] for i in p.coach.progress["leitner"]})
-
     def test_every_shortcut_is_taught_planned_or_left_out_on_purpose(self):
-        taught = set(SKILLS) | {a for ch in course.CHAPTERS for s in ch.all_skills
+        taught = set(SKILLS) | {a for ch in course.CHAPTERS for s in ch.skills
                                 for a in s.alternates}
         planned = {k for keys_ in course.PLANNED.values() for k in keys_}
         left_out = set(course.NOT_TAUGHT)
@@ -800,7 +775,7 @@ class CourseTests(unittest.TestCase):
 
     def test_words_end_properly(self):
         for ch in course.CHAPTERS:
-            for s in ch.all_skills:
+            for s in ch.skills:
                 for field in ("action", "why", "habit", "hint"):
                     text = s.hint_for("osx") if field == "hint" else getattr(s, field)
                     with self.subTest(skill=s.id, field=field):
@@ -810,7 +785,7 @@ class CourseTests(unittest.TestCase):
     def test_hints_dont_give_the_keys_away(self):
         # A hint is a memory hook; "Show the keys" is the way to see them
         for ch in course.CHAPTERS:
-            for s in ch.all_skills:
+            for s in ch.skills:
                 for platform in keys.PLATFORMS:
                     text = keys.Shortcuts(TABLE, platform).text(s.id)
                     self.assertNotIn(text, s.hint_for(platform))

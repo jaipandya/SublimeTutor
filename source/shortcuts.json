@@ -357,9 +357,9 @@
         },
         "unfold_all": {
             "command": "unfold_all",
-            "osx": {"keys": ["super+k", "super+j"]},
-            "windows": {"keys": ["ctrl+k", "ctrl+j"]},
-            "linux": {"keys": ["ctrl+k", "ctrl+j"]}
+            "osx": {"keys": ["super+k", "super+0"]},
+            "windows": {"keys": ["ctrl+k", "ctrl+0"]},
+            "linux": {"keys": ["ctrl+k", "ctrl+0"]}
         },
 
         "find": {

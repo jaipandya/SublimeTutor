@@ -9,14 +9,11 @@ class Skill:
     """One shortcut as the coach talks about it."""
 
     __slots__ = ("id", "title", "action", "why", "habit", "done", "hint", "alternates",
-                 "clash", "note", "not_on")
+                 "clash", "note")
 
     def __init__(self, id, title, action, why, habit, done, hint, alternates=(), clash=None,
-                 note=None, not_on=None):
+                 note=None):
         self.alternates = tuple(alternates)  # other shortcuts that do the same
-        # Platforms where the shortcut can't work, and why: {"osx": "…"}. The
-        # coach leaves the skill out there
-        self.not_on = not_on or {}
         # Other apps that often take these keys first, and what to do about it:
         # text, or {"osx": …, "other": …}
         self.clash = clash
@@ -50,18 +47,8 @@ def _for(text, platform):
     return text
 
 
-# The platform the coach teaches for; None while nothing has chosen one
-# (the tests, the tools), so every skill counts
-_PLATFORM = [None]
-
-
-def use_platform(platform):
-    _PLATFORM[0] = platform
-
-
 class Chapter:
-    __slots__ = ("id", "number", "title", "summary", "intro", "all_skills", "minutes",
-                 "challenge")
+    __slots__ = ("id", "number", "title", "summary", "intro", "skills", "minutes", "challenge")
 
     def __init__(self, id, number, title, summary, intro, skills, minutes, challenge="speed"):
         self.id = id
@@ -69,16 +56,11 @@ class Chapter:
         self.title = title
         self.summary = summary
         self.intro = intro
-        self.all_skills = skills
+        self.skills = skills
         self.minutes = minutes
         # "tidy": tidy a messy file (chapter 1); "speed": every shortcut once,
         # against the clock
         self.challenge = challenge
-
-    @property
-    def skills(self):
-        """The skills taught on the platform in use."""
-        return [s for s in self.all_skills if _PLATFORM[0] not in s.not_on]
 
 
 LINES = Chapter(
@@ -630,16 +612,11 @@ FOLDING = Chapter(
               "Folds every top-level block, so you see just the names of the functions.",
               "An outline of the whole file, in one press.",
               "Fold everything, find the function you want, then unfold just that one.",
-              "Folded", "Two steps: the K prefix, then 1 for the first level.",
-              not_on={"osx": "the menu takes the second step, Cmd+1, first and goes to the "
-                             "first tab; the command palette's Code Folding: Fold All works"}),
+              "Folded", "Two steps: the K prefix, then 1 for the first level."),
         Skill("unfold_all", "Unfold everything", "Unfolds everything in the file.",
-              "Back to the whole file after reading an outline.",
-              "Fold what you're not reading as you go, then bring it all back in one press.",
-              "Unfolded", "Two steps: the K prefix, then J.",
-              note={"osx": "To fold everything on a Mac, run Code Folding: Fold All from the "
-                     "command palette. Its shortcut, Cmd+K, Cmd+1, doesn't reach Sublime Text: "
-                     "the menu takes Cmd+1 and goes to your first tab."}),
+              "Back to the full file after reading the outline.",
+              "Pair it with folding everything: the K prefix, then 0 instead of 1.",
+              "Unfolded", "Two steps: the K prefix, then 0."),
         Skill("next_modification", "Next change",
               "Jumps to the next line you changed since the file was saved.",
               "Review your own changes before you commit, without hunting for them.",
@@ -782,7 +759,7 @@ def chapter(chapter_id):
 
 def skill(skill_id):
     for ch in CHAPTERS:
-        for s in ch.all_skills:
+        for s in ch.skills:
             if s.id == skill_id:
                 return s, ch
     raise KeyError(skill_id)
