@@ -315,6 +315,8 @@ class Session:
             window.run_command("hide_panel")
         for view in window.views():
             name = view.file_name() or ""
+            if view.settings().get("sublime_tutor_practice"):
+                continue
             if name.startswith(self.project) or (not name and view != self.practice):
                 view.set_scratch(True)
                 view.close()
@@ -413,11 +415,26 @@ class Session:
         """Bring back a practice file or coach that was closed."""
         if not self.window.is_valid():
             return
+        if getattr(self, "restoring", False):
+            # Making the new practice file fires events that ask for the
+            # session, and so for a restore: one is enough
+            return
+        self.restoring = True
+        try:
+            self._restore()
+        finally:
+            self.restoring = False
+
+    def _restore(self):
         if not self.practice.is_valid():
             self.practice = make_practice(self.window)
             self.phantoms = sublime.PhantomSet(self.practice, "sublime_tutor_message")
             if getattr(self, "last_load", None):
-                self._effect_load(self.last_load)
+                load = dict(self.last_load)
+                if self.phase != "doing":
+                    # The exercise is done: bring the file back, not its tabs
+                    load.pop("stage", None)
+                self._effect_load(load)
             self._effect_phase({"value": self.phase})
             self.draw()
         if self.sheet is None or self.sheet.window() is None:
@@ -440,6 +457,14 @@ class Session:
         sheet = self.window.active_sheet()
         if sheet and self.sheet and sheet.id() == self.sheet.id():
             self.window.focus_view(self.practice)
+        elif self.phase != "doing" and not self.window.active_panel() and \
+                not getattr(self, "overlay_open", False):
+            # Waiting for Return or 1 to 4, which only the practice file
+            # hears: another file in front (a new file opened after an
+            # exercise passed, say) would take those keys
+            active = self.window.active_view()
+            if active is not None and active != self.practice:
+                self.window.focus_view(self.practice)
         drill = getattr(self.coach, "drill", None)
         if drill is not None and drill.target and self.phase == "doing":
             # Goto exercises end in another file, which reports no edits here
