@@ -15,7 +15,8 @@ import time
 
 from . import course, drills, edits, leitner, questions
 
-REPS = 3                # exercises per step
+EXTRA_RECALLS = 2       # recalls a shortcut gets again, at most, after a missed one
+RECALL_GAP = 2          # exercises between a missed recall and the next try
 NEXT_REP_MS = 900       # pause on the green tick before the next exercise
 REVIEW_SIZE = 10
 PRACTICE_SIZE = 10
@@ -156,7 +157,7 @@ class Coach:
         if due:
             self._start_runner("warmup", due)
         else:
-            self._start_step(0)
+            self._start_steps()
 
     def _resume_point(self):
         resume = self.progress.get("resume")
@@ -179,29 +180,66 @@ class Coach:
         elif phase in ("challenge", "speed"):
             self._start_challenge()
         else:
-            step = point.get("step", 0)
-            if not 0 <= step < len(self.chapter.skills):
-                step = 0
-            self._start_step(step)
+            self._start_steps(point.get("steps"))
 
-    def _set_resume(self, phase, step=0):
-        self.progress["resume"] = {"chapter": self.chapter.id, "phase": phase, "step": step}
+    def _set_resume(self, phase, steps=None):
+        self.progress["resume"] = {"chapter": self.chapter.id, "phase": phase}
+        if steps:
+            self.progress["resume"]["steps"] = steps
         self._save()
 
-    # ----- steps -----------------------------------------------------------
+    # ----- steps: learn each shortcut once, then recall it from memory ---------
+    #
+    # Each shortcut is learnt with its keys shown, then recalled from memory
+    # after another shortcut has come in between: learn A, learn B, recall A,
+    # learn C, recall B ... A recall that needed the keys, or took a wrong
+    # turn, comes back a couple of exercises later, until it's recalled
+    # unaided. Spaced, mixed recall instead of three presses in a row.
 
-    def _start_step(self, index):
+    @staticmethod
+    def plan_for(n):
+        """The exercises for n shortcuts: [(skill index, "learn" | "recall"), …]."""
+        plan = []
+        for i in range(n):
+            plan.append((i, "learn"))
+            if i:
+                plan.append((i - 1, "recall"))
+        if n:
+            plan.append((n - 1, "recall"))
+        return plan
+
+    def _start_steps(self, saved=None):
+        n = len(self.chapter.skills)
+        saved = saved or {}
+        plan = [tuple(e) for e in saved.get("plan", [])]
+        if not plan or any(not 0 <= i < n or k not in ("learn", "recall") for i, k in plan):
+            plan, saved = self.plan_for(n), {}
+        self.steps = {"plan": plan, "position": 0, "recalled": [], "extra": {}}
+        position = saved.get("position", 0)
+        self.steps.update({k: saved[k] for k in ("recalled", "extra") if k in saved})
+        self._start_exercise(position if 0 <= position < len(plan) else 0)
+
+    def _start_exercise(self, position):
         self.screen = "step"
-        self.step_index = index
-        self.rep = 0
-        self.hinted = False
-        self.step_done = False
+        self.steps["position"] = position
+        index, self.kind = self.steps["plan"][position]
         self.skill = self.chapter.skills[index]
-        self._set_resume("steps", index)
+        self.step_index = index
+        self.slipped = False
+        self._set_resume("steps", self._steps_saved())
+        # Recalls are a little harder than the first, guided exercise
+        tries = sum(1 for i, k in self.steps["plan"][:position] if i == index and k == "recall")
+        self.level = 0 if self.kind == "learn" else min(1 + tries, 2)
         self._new_rep()
 
+    def _steps_saved(self):
+        st = self.steps
+        return {"plan": [list(e) for e in st["plan"]], "position": st["position"],
+                "recalled": list(st["recalled"]), "extra": dict(st["extra"])}
+
     def _new_rep(self):
-        self.drill = drills.generate(self.skill.id, self._seed(), level=self.rep, track=self.track)
+        self.drill = drills.generate(self.skill.id, self._seed(), level=self.level,
+                                     track=self.track)
         self.rep_done = False
         self.hinted = False
         self.show_hook = False
@@ -209,10 +247,24 @@ class Coach:
         self._emit(do="phase", value="doing")
 
     def keys_visible(self):
-        """Step exercises: keys shown, then smaller, then from memory."""
+        """Keys show when a shortcut is learnt, and in a recall once asked for."""
         if self.screen != "step":
             return self.screen not in ("quiz", "warmup", "review", "practice")
-        return self.rep < 2 or self.hinted or self.step_done
+        return self.kind == "learn" or self.hinted or self.rep_done
+
+    def skill_states(self):
+        """For the progress bar: each shortcut's "new", "learnt" or "recalled"."""
+        plan, position = self.steps["plan"], self.steps["position"]
+        learnt = {i for i, k in plan[:position + 1] if k == "learn"}
+        recalled = set(self.steps["recalled"])
+        out = []
+        for i, s in enumerate(self.chapter.skills):
+            out.append("recalled" if s.id in recalled else "learnt" if i in learnt else "new")
+        return out
+
+    def exercise_count(self):
+        """(this exercise, of how many), counted from 1."""
+        return self.steps["position"] + 1, len(self.steps["plan"])
 
     def _step_passed(self, keyed):
         self.rep_done = True
@@ -220,18 +272,34 @@ class Coach:
         self.feedback["seconds"], self.feedback["best"] = self._timed(self.skill.id)
         self.feedback["praise"] = self._praise()
         item = questions.item_id(self.skill.id, "do")
-        if self.rep == REPS - 1:
-            # The last exercise is from memory: it counts as a first review
+        self._emit(do="mark", rows=self._rows_after(), note=self.skill.done, good=True)
+        if self.kind == "learn":
             leitner.introduce(self.progress, item, self.chapters_done, self.day)
-            if not self.hinted:
-                leitner.record(self.progress, item, True, self.chapters_done, self.day)
-            self.step_done = True
-            self._emit(do="mark", rows=self._rows_after(), note=self.skill.done, good=True)
+            # A moment to read why it's worth it, then on with Return
             self._emit(do="phase", value="next")
             self._save()
+            return
+        st = self.steps
+        if self.hinted or self.slipped:
+            # Not from memory yet: once more, a couple of exercises on
+            extra = st["extra"].get(self.skill.id, 0)
+            if extra < EXTRA_RECALLS and self.skill.id not in st["recalled"]:
+                st["extra"][self.skill.id] = extra + 1
+                at = min(st["position"] + 1 + RECALL_GAP, len(st["plan"]))
+                st["plan"].insert(at, (self.step_index, "recall"))
+            self.feedback["missed"] = True
+        elif self.skill.id not in st["recalled"]:
+            st["recalled"].append(self.skill.id)
+            leitner.record(self.progress, item, True, self.chapters_done, self.day)
+        self._save()
+        self._emit(do="later", ms=NEXT_REP_MS, action="next_rep")
+
+    def _next_exercise(self):
+        st = self.steps
+        if st["position"] + 1 < len(st["plan"]):
+            self._start_exercise(st["position"] + 1)
         else:
-            self._emit(do="mark", rows=self._rows_after(), note=self.skill.done, good=True)
-            self._emit(do="later", ms=NEXT_REP_MS, action="next_rep")
+            self._start_quiz()
 
     def _rows_after(self):
         expected = self.drill.expected
@@ -308,7 +376,7 @@ class Coach:
             return self._ask()
         kind = r["kind"]
         if kind == "warmup":
-            return self._start_step(0)
+            return self._start_steps()
         if kind == "quiz":
             self.quiz_result = {"right": r["right"], "asked": len(r["results"])}
             return self._start_challenge()
@@ -449,22 +517,16 @@ class Coach:
         self.answer(int(index))
 
     def _act_next_rep(self, _):
-        if self.screen == "step" and self.rep_done and not self.step_done:
-            self.rep += 1
-            self._new_rep()
+        if self.screen == "step" and self.rep_done and self.kind == "recall":
+            self._next_exercise()
 
     def _act_next(self, _):
         s = self.screen
         if s == "intro":
             self._begin()
         elif s == "step":
-            if self.step_done:
-                if self.step_index + 1 < len(self.chapter.skills):
-                    self._start_step(self.step_index + 1)
-                else:
-                    self._start_quiz()
-            elif self.rep_done:
-                self._act_next_rep(None)
+            if self.rep_done:
+                self._next_exercise()
         elif s in ("warmup", "quiz", "review", "practice", "speed"):
             if self.answered:
                 self._runner_next()
@@ -507,9 +569,13 @@ class Coach:
     def _act_skip(self, _):
         s = self.screen
         if s == "step":
-            self.step_done = True
-            self.rep_done = True
-            self._act_next(None)
+            if self.kind == "learn":
+                # Not learnt: its recalls go too
+                index = self.step_index
+                st = self.steps
+                st["plan"] = st["plan"][:st["position"] + 1] + [
+                    e for e in st["plan"][st["position"] + 1:] if e != (index, "recall")]
+            self._next_exercise()
         elif s in ("warmup", "quiz", "review", "practice", "speed"):
             if not self.answered:
                 self._answered(False)
@@ -574,8 +640,10 @@ class Coach:
         other = drills.wrong_turn(drill, buffer, skills)
         if other:
             self.feedback = {"kind": "wrong", "skill": other}
+            self.slipped = True
         elif not buffer.same_text(drill.start):
             self.feedback = {"kind": "off"}
+            self.slipped = True
         else:
             self.feedback = None
 

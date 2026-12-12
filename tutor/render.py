@@ -66,6 +66,7 @@ a { color: {accent}; text-decoration: none; }
 .dense .pill { width: 0.95rem; margin: 0 0.2rem 0 0; }
 .pill.done, .pill.right { background-color: {success}; }
 .pill.now { background-color: {accent}; }
+.pill.learnt { background-color: {accent_cell}; }
 .pill.wrong { background-color: {danger}; }
 .small-pills .pill { width: 1.3rem; height: 0.35rem; }
 
@@ -562,7 +563,7 @@ def _home(coach):
     if resume:
         ch = course.chapter(resume["chapter"])
         where = {"quiz": "the quiz", "challenge": "the challenge"}.get(
-            resume.get("phase"), "step %d of %d" % (resume.get("step", 0) + 1, len(ch.skills)))
+            resume.get("phase"), _exercise_of(resume, ch))
         out.append(card("Continue " + esc(ch.title),
                         "Chapter %d, %s. Press %s to carry on." % (ch.number, where,
                                                                   _enter(coach)),
@@ -613,6 +614,18 @@ def _home(coach):
     return "".join(out)
 
 
+def _exercise_of(resume, ch):
+    """'exercise 5 of 14', from a saved place in a chapter's steps."""
+    steps = resume.get("steps") or {}
+    plan = steps.get("plan") or flow_plan(len(ch.skills))
+    return "exercise %d of %d" % (steps.get("position", 0) + 1, len(plan))
+
+
+def flow_plan(n):
+    from .flow import Coach
+    return Coach.plan_for(n)
+
+
 def _intro(coach):
     ch = coach.chapter
     out = [header("Chapter %d" % ch.number),
@@ -631,10 +644,14 @@ def _intro(coach):
 
 
 def _step_states(coach):
+    """One pill per shortcut: green once recalled, tinted once learnt, and the
+    one in hand; then the quiz and the finale."""
     states = []
-    for i in range(len(coach.chapter.skills)):
-        done = i < coach.step_index or (i == coach.step_index and coach.step_done)
-        states.append("done" if done else "now" if i == coach.step_index else "")
+    for i, state in enumerate(coach.skill_states()):
+        if i == coach.step_index and not (state == "recalled" and coach.rep_done):
+            states.append("now")
+        else:
+            states.append({"recalled": "done", "learnt": "learnt"}.get(state, ""))
     return states + ["", ""]
 
 
@@ -683,52 +700,55 @@ def _step(coach):
     s = coach.skill
     ch = coach.chapter
     chords = coach.shortcuts.caps(s.id)
-    out = [header("%s, step %d of %d" % (ch.title, coach.step_index + 1, len(ch.skills)),
-                  _step_states(coach)),
+    number, total = coach.exercise_count()
+    learn = coach.kind == "learn"
+    out = [header("%s, exercise %d of %d" % (ch.title, number, total), _step_states(coach)),
+           label("New shortcut" if learn else "From memory"),
            title(esc(s.title)),
            lead(rich(s.action))]
-    if coach.step_done:
-        fb = coach.feedback or {}
-        last = (" in %.1f s" % fb["seconds"]) if fb.get("seconds") is not None else ""
+    if learn:
+        out.append(picture(s.id))
+    # The keys come before the task: tasks quote code of any length, and the
+    # keys stay put. A recall hides them until asked for
+    shown = learn or coach.hinted or coach.rep_done
+    also = [coach.shortcuts.caps(a) for a in s.alternates if coach.shortcuts.keys(a)]
+    if shown:
         out.append(keys(chords, "lg"))
-        out.append(callout("success", "Three for three.", "The last one from memory%s%s.%s" % (
-            last, ", with the keys shown" if coach.hinted else "",
-            ' <span class="accent">New best!</span>' if fb.get("best") else "")))
+        for aside in (s.clash_for(_platform(coach)), s.note_for(_platform(coach))):
+            if aside and not coach.rep_done:
+                out.append(paragraph(rich(aside), "muted small"))
+        if also and not coach.rep_done:
+            out.append(paragraph("Also works: %s" % ("%sor%s" % (NBSP * 2, NBSP * 2)).join(
+                small_keys(a) for a in also), "muted small"))
+    else:
+        hook = ('<br><span class="muted">%s</span>' % rich(s.hint_for(_platform(coach)))) \
+            if getattr(coach, "show_hook", False) else ""
+        out.append(callout("", "Press the keys without looking.",
+                           "Stuck? %s, or %s.%s" % (link("Get a memory hook", "hook"),
+                                                    link("show the keys", "hint"), hook)))
+    out.append(paragraph(rich(coach.drill.task), "task"))
+    if coach.rep_done and learn:
+        head, body = _done_line(coach.feedback, s.done)
+        out.append(callout("success", head, body))
         out.append(section("Why it's worth it"))
         out.append(paragraph(rich(s.why)))
         out.append(section("A good habit"))
         out.append(paragraph(rich(s.habit)))
+        upcoming = coach.steps["plan"][coach.steps["position"] + 1:]
+        soon = "after the next shortcut" if upcoming and upcoming[0][1] == "learn" \
+            else "in a moment"
+        out.append(paragraph("It comes back from memory %s." % soon, "muted small"))
         out.append(actions(_platform(coach), "Next", "next"))
-        out.append(footer(link("Home", "home")))
+        out.append(footer(link("Home", "home"), link("Report a problem", "report")))
         return "".join(out)
-    out.append(picture(s.id))
-    # The keys come before the task: tasks quote code of any length, and the
-    # keys stay put from one exercise to the next. The same size whenever
-    # they show; the third exercise, from memory, hides them unless asked
-    also = [coach.shortcuts.caps(a) for a in s.alternates if coach.shortcuts.keys(a)]
-    if coach.rep < 2 or coach.hinted:
-        out.append(keys(chords, "lg"))
-    for aside in (s.clash_for(_platform(coach)), s.note_for(_platform(coach))):
-        if aside and (coach.rep < 2 or coach.hinted):
-            out.append(paragraph(rich(aside), "muted small"))
-    if also and (coach.rep < 2 or coach.hinted):
-        out.append(paragraph("Also works: %s" % ("%sor%s" % (NBSP * 2, NBSP * 2)).join(
-            small_keys(a) for a in also), "muted small"))
-    if coach.rep == 2 and not coach.hinted:
-        hook = ('<br><span class="muted">%s</span>' % rich(s.hint_for(_platform(coach)))) \
-            if getattr(coach, "show_hook", False) else ""
-        out.append(callout("", "From memory now.",
-                           "Press the keys without looking. Stuck? %s, or %s.%s" % (
-                               link("Get a memory hook", "hook"),
-                               link("show the keys", "hint"), hook)))
-    states = ["done" if i < coach.rep or (i == coach.rep and coach.rep_done) else
-              "now" if i == coach.rep else "" for i in range(3)]
-    out.append(label('<span class="small-pills">%s</span>%sExercise %d of 3' % (
-        pills(states), NBSP, coach.rep + 1)))
-    out.append(paragraph(rich(coach.drill.task), "task"))
     if coach.rep_done:
-        head, body = _done_line(coach.feedback, s.done, "Here comes the next one.")
-        out.append(callout("success", head, body))
+        fb = coach.feedback or {}
+        if fb.get("missed"):
+            out.append(callout("warning", "Done, with some help.",
+                               "It comes back in a moment, to try from memory."))
+        else:
+            head, body = _done_line(fb, s.done, "From memory.")
+            out.append(callout("success", head, body))
     else:
         out.append(_feedback(coach))
     out.append(footer(link("Reset", "reset"), link("Skip", "skip"), link("Home", "home"),

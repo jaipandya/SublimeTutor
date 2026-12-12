@@ -70,8 +70,9 @@ LINES = Chapter(
         "Most edits touch a whole line. These seven shortcuts work on the line your "
         "cursor is on, wherever the cursor is in it, so you never have to select "
         "the line first.",
-        "Each one comes with three exercises on fresh text: two with the keys "
-        "shown, then one from memory.",
+        "You learn each one with its keys shown, then recall it from memory once "
+        "the next one is in between. Recalling takes a little effort, and that "
+        "effort is what makes a shortcut stick.",
     ),
     skills=[
         Skill("add_line_after", "Add a line below",
@@ -127,7 +128,7 @@ WORDS = Chapter(
     intro=(
         "Holding Backspace and counting characters is slow and easy to overshoot. These "
         "shortcuts work on whole words and the two ends of a line, so one press does it.",
-        "Each comes with three exercises on real files, and the chapter ends with a speed "
+        "Learn each one, recall it from memory a little later, and finish with a speed "
         "round: every shortcut once, against the clock.",
     ),
     skills=[
@@ -187,7 +188,7 @@ TIDY = Chapter(
         "Tidying code by hand means a lot of small, careful edits: spaces at the start of each "
         "line, comment marks, reordering. These shortcuts do each of them in one press, on one "
         "line or on a whole selection.",
-        "Three exercises for each, then a speed round.",
+        "Learn each one, recall it from memory a little later, then a speed round.",
     ),
     skills=[
         Skill("indent", "Indent",
@@ -243,7 +244,7 @@ SELECTIONS = Chapter(
         "Most edits start with a selection, and dragging the mouse to make one is slow and "
         "fiddly. These shortcuts select exactly the right piece of code, and move the cursor "
         "to the start or end of a line or to the bracket that closes a block.",
-        "Three exercises for each, then a speed round.",
+        "Learn each one, recall it from memory a little later, then a speed round.",
     ),
     skills=[
         Skill("expand_to_line", "Select a line",
@@ -607,7 +608,7 @@ FOLDING = Chapter(
         "Long files are easier to read with the parts you're not working on folded away. And "
         "Sublime Text marks every line you've changed since the file was saved: these "
         "shortcuts jump between those changes, show them and take them back.",
-        "Three exercises for each, then a speed round.",
+        "Learn each one, recall it from memory a little later, then a speed round.",
     ),
     skills=[
         Skill("fold", "Fold", "Folds the block the cursor is in, so only its first line shows.",
@@ -657,7 +658,7 @@ POWER = Chapter(
         "The last chapter gathers the tools that make everything else faster: a palette that "
         "runs any command by name, a history of everything you copied, completions as you "
         "type, and search across every file in a project.",
-        "Three exercises for each, then a final speed round.",
+        "Learn each one, recall it from memory a little later, then a final speed round.",
     ),
     skills=[
         Skill("command_palette", "Command palette",

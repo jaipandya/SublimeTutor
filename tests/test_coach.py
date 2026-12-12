@@ -346,6 +346,7 @@ class Player:
                                 clock=lambda: self.time[0], forgiving=forgiving)
         self.buf = None
         self.phases = []
+        self.hold, self.held = False, []  # hold "later" actions, to see the screen before
         self.flush()
 
     def flush(self):
@@ -357,9 +358,28 @@ class Player:
                 if e["do"] == "load":
                     self.buf = e["buffer"].copy()
                 elif e["do"] == "later":
-                    self.coach.action(e["action"])
+                    if self.hold:
+                        self.held.append(e["action"])
+                    else:
+                        self.coach.action(e["action"])
                 elif e["do"] == "phase":
                     self.phases.append(e["value"])
+
+    def release(self):
+        """Run the held "later" actions."""
+        self.hold, held, self.held = False, self.held, []
+        for action in held:
+            self.coach.action(action)
+        self.flush()
+
+    def finish_steps(self):
+        """Do every exercise of the chapter's steps, learn and recall, in order."""
+        c = self.coach
+        while c.screen == "step":
+            if c.rep_done:
+                self.act("next")
+            else:
+                self.solve(c.drill)
 
     def act(self, name, arg=None):
         self.coach.action(name, arg)
@@ -411,10 +431,7 @@ class Player:
         self.act("next")
         while c.screen == "warmup":
             self.answer(answer)
-        while c.screen == "step":
-            while not c.step_done:
-                self.solve(c.drill)
-            self.act("next")
+        self.finish_steps()
         while c.screen == "quiz":
             self.answer(answer)
         if c.screen == "speed":
@@ -474,10 +491,10 @@ class FlowTests(unittest.TestCase):
                     self.assertFalse(p.coach.rep_done)
                 checked += 1
                 p.solve(drill)
-                while not p.coach.step_done:
-                    p.solve(p.coach.drill)
-                p.act("next")
-        self.assertEqual(checked, sum(len(ch.skills) for ch in course.CHAPTERS))
+                if p.coach.screen == "step" and p.coach.rep_done:
+                    p.act("next")
+        # Every exercise: learn and recall, two for each shortcut
+        self.assertEqual(checked, sum(2 * len(ch.skills) for ch in course.CHAPTERS))
 
     def test_where_untried_every_chapter_can_be_played(self):
         for ch in course.CHAPTERS:
@@ -530,7 +547,8 @@ class FlowTests(unittest.TestCase):
                 record = c.progress["chapters"]["lines"]
                 self.assertEqual((record["right"], record["asked"]), (14, 14))
                 self.assertEqual(c.progress["chapters_done"], 1)
-                self.assertEqual(c.progress["stats"]["keyboard"], 21 + 7)
+                # Learn and recall each of the 7, and the quiz's 7 "do" questions
+                self.assertEqual(c.progress["stats"]["keyboard"], 14 + 7)
                 self.assertEqual(len(c.progress["leitner"]), 28)
                 self.assertIsNone(c.progress["resume"])
                 p.act("next")
@@ -584,19 +602,66 @@ class FlowTests(unittest.TestCase):
             self.assertIn(p.coach.drill.file, ops_files)
             p.press(p.coach.drill.skill, p.coach.drill.times)
 
-    def test_three_exercises_per_step_with_fading_keys(self):
+    def test_learn_each_shortcut_then_recall_it_after_another(self):
+        # Learn A, learn B, recall A, learn C, recall B ... recall the last
+        self.assertEqual(flow.Coach.plan_for(3), [(0, "learn"), (1, "learn"), (0, "recall"),
+                                                  (2, "learn"), (1, "recall"), (2, "recall")])
+        for n in range(1, 15):
+            plan = flow.Coach.plan_for(n)
+            self.assertEqual(sorted(plan), sorted([(i, k) for i in range(n)
+                                                   for k in ("learn", "recall")]))
+            for i in range(n):
+                learnt, recalled = plan.index((i, "learn")), plan.index((i, "recall"))
+                self.assertGreaterEqual(recalled - learnt, 2 if n > 1 else 1)
         p = Player()
         p.act("chapter", "lines")
         p.act("next")
         c = p.coach
         seen = []
-        for rep in range(3):
-            self.assertEqual(c.rep, rep)
-            seen.append(c.keys_visible())
+        while c.screen == "step":
+            seen.append((c.step_index, c.kind, c.keys_visible()))
             p.press(c.drill.skill, c.drill.times)
-        self.assertEqual(seen, [True, True, False])
-        self.assertTrue(c.step_done)
-        self.assertTrue(c.keys_visible())
+            if c.screen == "step" and c.rep_done:
+                self.assertEqual(c.kind, "learn")
+                self.assertTrue(c.keys_visible())
+                p.act("next")
+        self.assertEqual([(i, k) for i, k, _ in seen], flow.Coach.plan_for(7))
+        self.assertEqual([v for _, k, v in seen], [k == "learn" for _, k, _ in seen])
+        self.assertEqual(c.screen, "quiz")
+
+    def test_a_recall_with_help_comes_back_until_done_from_memory(self):
+        p = Player()
+        p.act("chapter", "lines")
+        p.act("next")
+        c = p.coach
+        while (c.step_index, c.kind) != (0, "recall"):
+            if c.rep_done:
+                p.act("next")
+            else:
+                p.press(c.drill.skill, c.drill.times)
+        before = len(c.steps["plan"])
+        p.act("hint")
+        p.press(c.drill.skill, c.drill.times)
+        self.assertEqual(len(c.steps["plan"]), before + 1)
+        self.assertNotIn("add_line_after", c.steps["recalled"])
+        item = questions.item_id("add_line_after", "do")
+        self.assertEqual(c.progress["leitner"][item]["box"], 1)
+        # It comes back, and from memory this time it counts
+        while (c.step_index, c.kind) != (0, "recall"):
+            if c.rep_done:
+                p.act("next")
+            else:
+                p.press(c.drill.skill, c.drill.times)
+        p.press(c.drill.skill, c.drill.times)
+        self.assertIn("add_line_after", c.steps["recalled"])
+        self.assertEqual(c.progress["leitner"][item]["box"], 2)
+
+    def test_skipping_a_new_shortcut_skips_its_recall(self):
+        p = Player()
+        p.act("chapter", "lines")
+        p.act("next")
+        p.act("skip")
+        self.assertNotIn((0, "recall"), p.coach.steps["plan"][p.coach.steps["position"]:])
 
     def test_every_exercise_is_new_text(self):
         p = Player()
@@ -606,6 +671,8 @@ class FlowTests(unittest.TestCase):
         for _ in range(3):
             texts.append(p.buf.text())
             p.press(p.coach.drill.skill, p.coach.drill.times)
+            if p.coach.rep_done:
+                p.act("next")
         self.assertEqual(len(set(texts)), 3)
 
     def test_by_hand_is_noticed(self):
@@ -642,10 +709,7 @@ class FlowTests(unittest.TestCase):
         p.act("chapter", "lines")
         p.act("next")
         c = p.coach
-        while c.screen == "step":
-            while not c.step_done:
-                p.press(c.drill.skill, c.drill.times)
-            p.act("next")
+        p.finish_steps()
         while c.question.format != "do":
             p.answer(lambda q: q.correct)
         item = c.question.item
@@ -699,13 +763,15 @@ class FlowTests(unittest.TestCase):
         p.act("chapter", "lines")
         p.act("next")
         for _ in range(2):
-            while not p.coach.step_done:
-                p.press(p.coach.drill.skill, p.coach.drill.times)
+            p.press(p.coach.drill.skill, p.coach.drill.times)
             p.act("next")
+        self.assertEqual((p.coach.step_index, p.coach.kind), (0, "recall"))
         saved = store.loads(store.dumps(p.coach.progress))[0]
         again = Player(progress=saved, seed=9)
         again.act("continue")
-        self.assertEqual((again.coach.screen, again.coach.step_index), ("step", 2))
+        c = again.coach
+        self.assertEqual((c.screen, c.step_index, c.kind, c.steps["position"]),
+                         ("step", 0, "recall", 2))
 
     def test_personal_best(self):
         p = Player()
@@ -713,7 +779,10 @@ class FlowTests(unittest.TestCase):
         p.act("next")
         first = p.press(p.coach.drill.skill, p.coach.drill.times)
         self.assertEqual((first["seconds"], first["best"]), (1.2, False))
-        p.time[0] -= 1.0  # the next one is faster
+        p.act("next")
+        p.press(p.coach.drill.skill, p.coach.drill.times)   # the next shortcut
+        p.act("next")
+        p.time[0] -= 1.0  # recalling the first one is faster
         second = p.press(p.coach.drill.skill, p.coach.drill.times)
         self.assertTrue(second["best"])
 
@@ -763,12 +832,21 @@ class RenderTests(unittest.TestCase):
             while c.screen == "warmup":
                 out.append(("%s warmup %s" % (name, c.question.format), render.render(c)))
                 p.answer(lambda q: q.correct)
-            for i in range(len(ch.skills)):
-                out.append(("%s step %d" % (name, i), render.render(c)))
-                for _ in range(3):
-                    p.solve(c.drill)
-                    out.append(("%s step %d done" % (name, i), render.render(c)))
-                p.act("next")
+            while c.screen == "step":
+                n = c.exercise_count()[0]
+                out.append(("%s exercise %d %s" % (name, n, c.kind), render.render(c)))
+                if c.kind == "recall" and n == 3:
+                    # Help on a recall: the memory hook, then the keys
+                    p.act("hook")
+                    out.append(("%s exercise %d hook" % (name, n), render.render(c)))
+                    p.act("hint")
+                    out.append(("%s exercise %d keys" % (name, n), render.render(c)))
+                p.hold = True
+                p.solve(c.drill)
+                out.append(("%s exercise %d done" % (name, n), render.render(c)))
+                p.release()
+                if c.screen == "step" and c.rep_done:
+                    p.act("next")
             while c.screen == "quiz":
                 out.append(("%s quiz %s" % (name, c.question.format), render.render(c)))
                 p.answer(lambda q: q.correct)
@@ -796,7 +874,10 @@ class RenderTests(unittest.TestCase):
                 with self.subTest(platform=platform, screen=name):
                     self.assertEqual(html.count("<div"), html.count("</div>"))
                     self.assertEqual(html.count("<span"), html.count("</span>"))
-                    text = re.sub(r"<style>.*?</style>|<[^>]+>", "", html, flags=re.S)
+                    # Code from the exercises may hold anything, braces included
+                    prose = re.sub(r'<(span|div) class="code-(inline|line)">.*?</\1>', "", html,
+                                   flags=re.S)
+                    text = re.sub(r"<style>.*?</style>|<[^>]+>", "", prose, flags=re.S)
                     self.assertNotIn("None", text)
                     self.assertNotIn("{", text)
                     self.assertNotIn("&#", html)

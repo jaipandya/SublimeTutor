@@ -306,36 +306,38 @@ class Live:
         while s["screen"] == "warmup":
             s = self.answer(s, "warmup")
         self.exercises = 0
+        # Learn each shortcut, then recall it after another one (see flow.Coach)
         while s["screen"] == "step":
-            step = s["step"]
-            for rep in range(3):
-                s = self.wait_for(lambda s: s["screen"] == "step" and s["rep"] == rep
-                                  and not s["rep_done"], "step %d exercise %d" % (step, rep))
-                self.shot("step%d-rep%d" % (step + 1, rep + 1) if step == 0 or rep == 2
-                          else "step%d" % (step + 1))
-                # Or already on the next exercise: it comes a moment after a pass,
-                # and a poll may miss that moment
-                s = self.do_drill(s, lambda s, at=(step, rep): s.get("rep_done")
-                                  or s.get("step_done") or s["screen"] != "step"
-                                  or (s["step"], s["rep"]) != at)
-                # Once on the next exercise, its feedback is not this one's: the
-                # keyboard count in the saved progress checks it at the end
-                fb = (s["feedback"] or {}) if s["screen"] == "step" and \
-                    (s["step"], s["rep"]) == (step, rep) else {"keyed": True}
-                # None: macOS gave the keys to a menu item, so it can't be told
-                # apart from a click (see Session.command_ran)
-                if fb.get("keyed") is False and not taken(s["skill"]):
-                    raise Failure("%s passed but the key press wasn't seen: %s"
-                                  % (s["skill"], fb))
-                self.unseen += fb.get("keyed") is None
-                self.exercises += 1
-                if rep == 0 and step == 0:
-                    self.shot("step1-rep1-done")
-            s = self.wait_for(lambda s: s.get("step_done"), "step %d to finish" % step)
-            if step in (0, len(self.chapter.skills) - 1):
-                self.shot("step%d-done" % (step + 1))
-            s = self.enter_until(lambda s: s["screen"] != "step" or s["step"] == step + 1,
-                              "the next step")
+            at, kind = s["step"], s["kind"]
+            s = self.wait_for(lambda s: s["screen"] != "step" or s["step"] != at
+                              or not s["rep_done"], "exercise %d" % (at + 1))
+            if s["screen"] != "step" or s["step"] != at:
+                continue
+            self.shot("exercise%d-%s" % (at + 1, kind))
+            # Or already on the next exercise: a recall moves on a moment after
+            # it passes, and a poll may miss that moment
+            s = self.do_drill(s, lambda s: s.get("rep_done") or s["screen"] != "step"
+                              or s["step"] != at)
+            # Once on the next exercise, its feedback is not this one's: the
+            # keyboard count in the saved progress checks it at the end
+            fb = (s["feedback"] or {}) if s["screen"] == "step" and s["step"] == at \
+                else {"keyed": True}
+            # None: macOS gave the keys to a menu item, so it can't be told
+            # apart from a click (see Session.command_ran)
+            if fb.get("keyed") is False and not taken(s["skill"]):
+                raise Failure("%s passed but the key press wasn't seen: %s"
+                              % (s["skill"], fb))
+            self.unseen += fb.get("keyed") is None
+            self.exercises += 1
+            if kind == "learn":
+                # Why it's worth it and a good habit, then on with Return
+                if at < 2:
+                    self.shot("exercise%d-learnt" % (at + 1))
+                s = self.enter_until(lambda s: s["screen"] != "step" or s["step"] != at,
+                                     "the next exercise")
+            else:
+                s = self.wait_for(lambda s: s["screen"] != "step" or s["step"] != at,
+                                  "the next exercise")
         if s["screen"] != "quiz":
             raise Failure("expected the quiz, got %s" % s["screen"])
         right = 0

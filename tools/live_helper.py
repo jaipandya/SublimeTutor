@@ -23,7 +23,9 @@ def state(window):
     out = {"session": True, "screen": c.screen, "phase": session.phase,
            "feedback": c.feedback, "progress": c.progress, "errors": session.errors}
     if c.screen == "step":
-        out.update(step=c.step_index, rep=c.rep, rep_done=c.rep_done, step_done=c.step_done,
+        # step: which exercise of the chapter's steps; kind: "learn" or "recall"
+        out.update(step=c.steps["position"], kind=c.kind, skill_index=c.step_index,
+                   rep=0, rep_done=c.rep_done, step_done=c.rep_done and c.kind == "learn",
                    skill=c.drill.skill, times=c.drill.times, until=c.drill.until,
                    steps=c.drill.steps, play=c.drill.play)
     if c.screen in ("warmup", "quiz", "review", "practice", "speed") and c.question:
