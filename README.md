@@ -38,9 +38,11 @@ you when it worked, and moves on.
 How it teaches
 ---------------
 
-* **Learn by doing.** Every shortcut has three short exercises: the first
-  with the keys shown, the second with a reminder, and the third from
-  memory.
+* **Learn by doing, then recall.** You learn each shortcut on a short
+  exercise with its keys shown, then recall it from memory a little later,
+  once another shortcut has come in between. A recall that needed help
+  comes back until you've done it unaided. That effort is what makes it
+  stick.
 * **Real files.** Exercises use the kind of files you work with: Python,
   JavaScript and CSS, SQL, shell scripts, Dockerfiles, CI workflows and
   crontabs. Pick Python, web, ops or a mix when you start.

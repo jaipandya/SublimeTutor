@@ -20,8 +20,10 @@ practice each shortcut", and "write tests so that nothing goes broken".
 
 - A coach panel beside a practice file: it says what to try, notices when
   you have done it, explains what happened and moves on.
-- Plenty of practice: every shortcut is practised several times while it is
-  taught, with the help fading (shown, then smaller, then from memory).
+- Deliberate practice: every shortcut is learnt once with its keys shown,
+  then recalled from memory after another shortcut, never three times in a
+  row (changed 2026-12-12, at the owner's request: repeats in a row let the
+  learner press without thinking).
 - Generated exercises and questions, so practice never runs out: fresh text
   for every exercise, and questions built from the verified shortcut table.
 - Real spaced repetition (Leitner boxes, as in Rex Tutor): what you miss
@@ -71,9 +73,13 @@ on), so it fits light and dark schemes.
 ### A chapter
 
 1. **Warm-up**: up to three questions due for review from earlier chapters.
-2. **Steps**: one shortcut each. A short "why", then three reps on fresh
-   text: keys shown big, keys shown small, then from memory with a hint
-   link. Each rep passes when the text is right and the taught command ran.
+2. **Steps**: learn and recall, interleaved: learn A, learn B, recall A,
+   learn C, recall B ... (Coach.plan_for). Learning shows the keys, then
+   why it's worth it and a habit. A recall hides the keys, with a memory
+   hook and "show the keys" one click away; a recall that needed the keys
+   or took a wrong turn comes back two exercises later (up to twice more),
+   until it's done unaided. Each exercise passes when the text is right and
+   the taught command ran.
    If the text is right but the command didn't run (edited by hand), the
    coach says so and offers to reset.
 3. **Quiz**: generated questions covering every shortcut in the chapter at
