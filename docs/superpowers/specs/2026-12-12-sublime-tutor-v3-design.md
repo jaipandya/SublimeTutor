@@ -261,3 +261,48 @@ cost several tries to find.
   including the one that brings the tutor window to the front.
 - The live test takes over the keyboard and brings Sublime Text to the front
   for every key press: nobody can use the Mac while it runs.
+- Type one letter at a time, after a pause for the panel to open: a whole
+  word at once outruns the Find panel's search as you type, and letters go
+  missing or land in the file.
+- Jump back and Jump forward use a history per window, kept by
+  Default/history_list.py: the coach clears the tutor window's history when
+  an exercise loads, or a jump into another file in an earlier exercise
+  leads the learner astray.
+- Changed lines next to each other are one change (hunk): Revert takes back
+  both, so the exercises keep a line between changes.
+- Paste from history's list holds the command until the learner picks: the
+  coach times a command from when it starts, not when it reports.
+- An exercise can pass and move on between two polls of the coach's state:
+  count the step as done once the coach is on the next one.
+- "activate" times out while Paste from history shows its native menu; send
+  the arrow keys without it.
+- On Linux the test runs in Docker (tools/linux_live_test.sh): Xvfb,
+  openbox with no key bindings of its own, xdotool, and Sublime Text for
+  Linux of the same build. It works on its own copy of the package, so its
+  plugin reloads don't reach a Sublime Text running on the host.
+
+### Platform findings (build 4215)
+
+- Press digits by key code in the macOS test (`key code 18`), never as
+  `keystroke "1"` with modifiers: that doesn't reach Sublime Text as
+  Cmd+1 or Ctrl+1, and for a while made Cmd+K, Cmd+1 (fold everything),
+  Cmd+K, Cmd+0 and Ctrl+1 look taken by macOS. They all work.
+- On macOS, Cmd+Left and Cmd+Right go to where the text starts and to the
+  line end; Ctrl+A goes to the very first column, so it isn't taught.
+- Keys other programs often take, with a note in the coach (Skill.clash):
+  Cmd+Shift+Space (Raycast, Alfred), Ctrl+Space (input sources, IBus),
+  Ctrl+1 and Ctrl+2 (Mission Control, when its desktop shortcuts are on),
+  Ctrl+Option+Return (Rectangle, Raycast's window commands),
+  Ctrl+Alt+arrows (some Windows graphics drivers), Alt+F3 and Ctrl+F3 (KDE,
+  Xfce).
+- Find previous from inside a word selects that word: it finds the last
+  match that starts before the cursor.
+- The Replace field keeps its text from last time, and Tab puts the cursor
+  after it: in a replace exercise the coach selects the old text.
+- The Find panel selects the match while you type, so an exercise passes
+  before Return and Escape: the next one waits until the panel closes.
+- A wrong shortcut can only be named from a changed text: opening a panel
+  or moving the cursor leaves the text as it was.
+- Nothing in the package may be left out of the install that the plugin
+  reads: source/shortcuts.json is loaded at run time, and a test checks the
+  install against every resource path in the code.

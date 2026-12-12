@@ -18,6 +18,10 @@ Sublime Tutor is now an interactive coach.
 - Quizzes, speed rounds and spaced repetition. Shortcuts you've learnt come
   back in warm-ups and a daily review, so they stay with you.
 
+- The keys for your computer: macOS, Windows or Linux. When another program
+  often takes a shortcut's keys, such as a launcher or a window manager, the
+  coach says so and what to do.
+
 Your progress is saved as you go. Sublime Tutor 3 needs Sublime Text 4,
 build 4213 or later.
 
