@@ -78,6 +78,7 @@ class Live:
         self.presses = 0
         self.retries = 0
         self.unseen = 0
+        self.run_directly = 0  # exercises whose keys another app takes: run as commands
 
     # ----- Sublime Text ------------------------------------------------------
 
@@ -127,8 +128,10 @@ class Live:
             action = "key code %d%s" % (KEY_CODES[main], using)
         else:
             action = 'keystroke "%s"%s' % (main, using)
-        script = ['tell application "Sublime Text" to activate', "delay 0.25",
-                  'tell application "System Events" to %s' % action]
+        # Not even "activate" in the middle of a script: Sublime Text may be
+        # showing a native popup menu (Paste from History), which blocks it
+        script = (['tell application "Sublime Text" to activate', "delay 0.25"] if front
+                  else []) + ['tell application "System Events" to %s' % action]
         args = []
         for line in script:
             args += ["-e", line]
@@ -152,7 +155,7 @@ class Live:
             self.press("enter")
             return self.wait_for(test, what)
 
-    def press_skill(self, skill_id, times=1):
+    def press_skill(self, skill_id, times=1, front=True):
         if taken(skill_id):
             # Launchers and input sources often take these keys (Raycast has
             # Cmd+Shift+Space): pressing them would open that app instead, so
@@ -162,10 +165,11 @@ class Live:
                 self.command("sublime_tutor_live_run", {"command": command, "args": args})
                 time.sleep(0.3)
             self.unseen += 1
+            self.run_directly += 1
             return
         for _ in range(times):
             for i, key in enumerate(self.shortcuts.keys(skill_id)):
-                self.press(key, front=i == 0)
+                self.press(key, front=front and i == 0)
 
     def shot(self, name):
         if not self.shots or name in self.shot_names:
@@ -325,11 +329,13 @@ class Live:
         """
         steps = s.get("play") or s.get("steps") or []
         if s.get("play") or any(step[0] != "skill" for step in steps) or len(steps) > 1:
-            for step in steps:
+            # Bring the tutor to the front before the first key only: the
+            # command that does it would close a panel opened by the script
+            for i, step in enumerate(steps):
                 if step[0] == "skill":
-                    self.press_skill(step[1], step[2] if len(step) > 2 else 1)
+                    self.press_skill(step[1], step[2] if len(step) > 2 else 1, front=i == 0)
                 elif step[0] == "key":
-                    self.press(step[1])
+                    self.press(step[1], front=i == 0)
                 else:
                     self.type_text(step[1])
             return self.wait_for(done, "%s to pass" % s["skill"])
@@ -364,7 +370,8 @@ class Live:
             problems.append("chapter %d not saved as done" % self.chapter.number)
         if saved.get("chapters_done") != 1:
             problems.append("chapters_done is %r" % saved.get("chapters_done"))
-        if saved.get("stats", {}).get("other"):
+        # Commands the test ran itself, for keys other apps take, count as not keyed
+        if saved.get("stats", {}).get("other", 0) > self.run_directly:
             problems.append("%d exercises not done with the keyboard" % saved["stats"]["other"])
         if problems:
             raise Failure("; ".join(problems))
@@ -384,7 +391,7 @@ class Live:
 def taken(skill_id):
     """Whether other apps often take this shortcut's keys (see Skill.clash)."""
     try:
-        return bool(course.skill(skill_id)[0].clash)
+        return bool(course.skill(skill_id)[0].clash_for("osx"))
     except KeyError:
         return False
 
@@ -396,6 +403,7 @@ def summary(s):
 
 
 def main():
+    course.use_platform("osx")  # the live test drives Sublime Text on macOS
     parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     parser.add_argument("--shots", help="save a screenshot of every screen in this folder")
     parser.add_argument("--no-edits", action="store_true",

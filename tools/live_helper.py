@@ -62,12 +62,22 @@ class SublimeTutorLiveStateCommand(sublime_plugin.WindowCommand):
         os.replace(out + ".tmp", out)
 
 
+WINDOW_COMMANDS = {"focus_group", "move_to_group", "set_layout", "show_panel", "hide_panel",
+                   "show_overlay", "next_view", "prev_view", "toggle_side_bar"}
+
+
 class SublimeTutorLiveRunCommand(sublime_plugin.WindowCommand):
     """Run a command in the practice file, for keys another app takes first."""
 
     def run(self, command, args=None):
         window = next((w for w in sublime.windows() if driver().session_for(w)), self.window)
-        driver().session_for(window).practice.run_command(command, args or {})
+        session = driver().session_for(window)
+        if command in WINDOW_COMMANDS:
+            window.run_command(command, args or {})
+        else:
+            session.practice.run_command(command, args or {})
+        # A command run by a plugin isn't reported to listeners: tell the coach
+        session.command_ran(command, args or {})
 
 
 class SublimeTutorLiveCursorCommand(sublime_plugin.WindowCommand):
