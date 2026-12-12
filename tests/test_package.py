@@ -130,9 +130,16 @@ class ResourceFileTests(unittest.TestCase):
         # Sublime Text loads every top level .py file in a package as a plugin
         self.assertEqual(top_level_files(".py"), ["sublime_tutor.py"])
 
-    def test_unpacked_install(self):
-        # The lessons must be real files on disk, so the package is not zipped
-        self.assertTrue(os.path.isfile(repo_path(".no-sublime-package")))
+    def test_zipped_install(self):
+        # The coach reads its files with sublime.load_resource and writes only
+        # to the cache and Packages/User, so the package can stay zipped
+        self.assertFalse(os.path.exists(repo_path(".no-sublime-package")))
+        for path in self.plugin_files():
+            text = read(path)
+            with self.subTest(file=os.path.relpath(path, ROOT)):
+                self.assertNotIn("__file__", text)
+                for match in re.findall(r"packages_path\(\)[^\n]*", text):
+                    self.assertIn('"User"', match)
 
     def installed_files(self):
         """The files Package Control installs: tracked, and not export-ignore."""
@@ -156,7 +163,7 @@ class ResourceFileTests(unittest.TestCase):
 
     def test_install_holds_every_file_the_plugin_reads(self):
         installed = self.installed_files()
-        needed = {"sublime_tutor.py", ".python-version", ".no-sublime-package", "messages.json",
+        needed = {"sublime_tutor.py", ".python-version", "messages.json",
                   "Main.sublime-menu", "Default.sublime-commands", "Example.sublime-keymap",
                   "Sublime Tutor.sublime-settings"}
         needed |= {"Default (%s).sublime-keymap" % n for n in ("OSX", "Windows", "Linux")}
