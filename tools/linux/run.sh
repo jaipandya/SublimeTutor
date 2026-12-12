@@ -6,12 +6,22 @@ set -u
 PACKAGES=~/.config/sublime-text/Packages
 mkdir -p "$PACKAGES/User" /tmp/shots
 cp -r /package ~/package && rm -rf ~/package/.git
-ln -sfn ~/package "$PACKAGES/Sublime Tutor"
+if [ "${INSTALL:-}" = 1 ]; then
+  # The zipped install that tools/linux_live_test.sh made with git archive
+  mkdir -p ~/.config/sublime-text/"Installed Packages"
+  cp "/shots/Sublime Tutor.sublime-package" ~/.config/sublime-text/"Installed Packages"/
+  export LIVE_RELOAD=~/.config/sublime-text/"Installed Packages/Sublime Tutor.sublime-package"
+else
+  ln -sfn ~/package "$PACKAGES/Sublime Tutor"
+fi
 # A debugging plugin, if one is given (tools/linux_live_test.sh with PROBE)
 [ -d /probe ] && cp -r /probe "$PACKAGES/ZZProbe"
 # No update checks or nags in the way of the keys
 echo '{"update_check": false, "hot_exit": "disabled", "remember_workspace": false}' \
   > "$PACKAGES/User/Preferences.sublime-settings"
+# FORGIVING=1 plays the coach as Windows has it (see "forgiving" in the settings)
+[ "${FORGIVING:-}" = 1 ] && echo '{"forgiving": true}' \
+  > "$PACKAGES/User/Sublime Tutor.sublime-settings"
 
 Xvfb :99 -screen 0 1600x1000x24 -nolisten tcp >/dev/null 2>&1 &
 sleep 1
@@ -25,6 +35,12 @@ sleep 3
 status=0
 first=1
 for job in "$@"; do
+  if [ "${job#/}" != "$job" ]; then
+    # A script of its own in a mounted folder, such as /shots/click.py
+    echo "=== $job"
+    python3 "$job" || status=1
+    continue
+  fi
   chapter=${job%%:*}; track=${job##*:}
   edits="--no-edits"; [ $first = 1 ] && [ "${CHECK_EDITS:-1}" = 1 ] && edits=""
   first=0

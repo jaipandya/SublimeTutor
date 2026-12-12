@@ -520,7 +520,11 @@ def main():
     live = Live(args.shots, args.track, args.chapter)
     try:
         # Reload the plugin so an open tutor window starts with fresh progress
-        os.utime(os.path.join(ROOT, "sublime_tutor.py"))
+        if os.environ.get("LIVE_RELOAD"):
+            # A zipped install (tools/linux_live_test.sh with INSTALL=1)
+            live.command("sublime_tutor_live_reload", {"module": "Sublime Tutor.sublime_tutor"})
+        else:
+            os.utime(os.path.join(ROOT, "sublime_tutor.py"))
         time.sleep(1.5)  # let Sublime Text load the helper and the plugin
         if not args.no_edits:
             checked = live.check_edits()

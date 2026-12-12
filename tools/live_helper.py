@@ -127,3 +127,10 @@ class SublimeTutorLiveEditsCommand(sublime_plugin.WindowCommand):
         with open(out + ".tmp", "w") as handle:
             json.dump(results, handle)
         os.replace(out + ".tmp", out)
+
+
+class SublimeTutorLiveReloadCommand(sublime_plugin.ApplicationCommand):
+    """Reload the tutor plugin: a zipped install doesn't reload when touched."""
+
+    def run(self, module):
+        sublime_plugin.reload_plugin(module)
