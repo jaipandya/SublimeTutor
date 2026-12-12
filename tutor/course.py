@@ -70,8 +70,8 @@ LINES = Chapter(
         "Most edits touch a whole line. These seven shortcuts work on the line your "
         "cursor is on, wherever the cursor is in it, so you never have to select "
         "the line first.",
-        "Each one comes with three exercises on fresh text: first with the keys "
-        "shown, then with a smaller reminder, then from memory.",
+        "Each one comes with three exercises on fresh text: two with the keys "
+        "shown, then one from memory.",
     ),
     skills=[
         Skill("add_line_after", "Add a line below",

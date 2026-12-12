@@ -114,11 +114,15 @@ a { color: {accent}; text-decoration: none; }
 .card.primary { background-color: {accent_bg}; }
 .card-title { font-weight: bold; font-size: {lg}; }
 .card-title a { color: {text}; }
-a.whole { display: block; color: {text}; }
+a.whole { color: {text}; }
+.row-body a.whole, .card-body a.whole { color: {muted}; }
 .card-body { font-size: {sm}; color: {muted}; line-height: 1.6; }
 
 .row { padding: {s3} 0; border-bottom: 1px solid {line}; line-height: 1.8; }
-.row-title { font-weight: bold; }
+.row.last { border-bottom: 0; }
+.tag { font-size: {xs}; font-weight: bold; color: {accent}; background-color: {accent_bg};
+       border-radius: {r_sm}; padding: 0 0.45rem; }
+.row-title { font-weight: bold; margin: 0 0 {s1} 0; }
 .row-title a { color: {text}; }
 .row-body { font-size: {sm}; color: {muted}; line-height: 1.6; }
 .list { margin: 0 0 {gap} 0; }
@@ -157,6 +161,7 @@ a.whole { display: block; color: {text}; }
 .footer { margin: {s8} 0 0 0; padding: {s3} 0 0 0; border-top: 1px solid {line};
           font-size: {sm}; color: {muted}; }
 .footer a { color: {muted}; }
+.footer a.go { color: {accent}; }
 """
 # minihtml supports ".a .b" and ".a.b", but not ".a.b .c": keep selectors to those
 
@@ -218,8 +223,9 @@ def rich(text):
     return "".join(out)
 
 
-def link(text, name, arg=None):
-    return "<a href='%s'>%s</a>" % (attr(href(name, arg)), text)
+def link(text, name, arg=None, cls=None):
+    return "<a%s href='%s'>%s</a>" % (" class='%s'" % cls if cls else "",
+                                     attr(href(name, arg)), text)
 
 
 # ----- components ------------------------------------------------------------------
@@ -292,15 +298,18 @@ def href(name, arg=None):
 
 
 def whole(cls, title_html, body, extra, action):
-    """A card or row that is one link, so a click anywhere on its text works.
+    """A card or row whose every line is a link, so a click on any of its text works.
 
-    minihtml drops blocks inside a link, so the link goes inside the block
-    and holds its lines as spans.
+    minihtml drops blocks inside a link, so each line holds its own link.
     """
-    lines = '<span class="%s-title">%s</span><br><span class="%s-body">%s</span>%s' % (
-        cls.split()[0], title_html, cls.split()[0], body, extra)
-    return "<div class='%s'><a class='whole' href='%s'>%s</a></div>" % (
-        cls, attr(href(*action)), lines)
+    go = attr(href(*action))
+    kind = cls.split()[0]
+    lines = ['<div class="%s-title"><a class="whole" href=\'%s\'>%s</a></div>' % (kind, go, title_html),
+             '<div class="%s-body"><a class="whole" href=\'%s\'>%s</a></div>' % (kind, go, body)]
+    if extra:
+        lines.append('<div class="%s-body"><a class="whole" href=\'%s\'>%s</a></div>' % (
+            kind, go, extra))
+    return "<div class='%s'>%s</div>" % (cls, "".join(lines))
 
 
 def card(title_html, body, primary=False, action=None):
@@ -310,9 +319,9 @@ def card(title_html, body, primary=False, action=None):
             '</div></div>' % (" primary" if primary else "", title_html, body))
 
 
-def row(title_html, body, extra="", action=None):
+def row(title_html, body, extra="", action=None, last=False):
     if action:
-        return whole("row", title_html, body, extra, action)
+        return whole("row last" if last else "row", title_html, body, extra, action)
     return ('<div class="row"><div class="row-title">%s</div><div class="row-body">%s</div>%s'
             '</div>' % (title_html, body, extra))
 
@@ -567,19 +576,24 @@ def _home(coach):
                        "Endless questions on what you have learnt, your weakest shortcuts first.",
                        action=("practice",)))
     out.append(section("Chapters"))
+    upnext = coach.next_chapter()
     for ch in course.CHAPTERS:
         record = p["chapters"].get(ch.id, {})
         extra = ""
         if record.get("done"):
             strengths = [leitner.strength(p, s.id, course.formats(s.id)) for s in ch.skills]
-            extra = '<br><span class="row-body">%s%sStrength</span>' % (
+            extra = '%s%sStrength' % (
                 meter(sum(strengths) / len(strengths), 10), NBSP * 2)
+        # Where to start, unless the Continue card already says so
+        tag = '%s<span class="tag">Next</span>' % (NBSP * 2) \
+            if not resume and not record.get("done") and ch is upnext else ""
         # A space after the number, so 10 doesn't touch its title in a wide font
         out.append(row('<span class="num chapter-num">%d</span>%s%s%s<span class="hint">%d '
-                       'shortcuts, about %d minutes</span>' % (
+                       'shortcuts, about %d minutes</span>%s' % (
                            ch.number, NBSP, esc(ch.title), NBSP * 3,
-                           len(ch.skills), ch.minutes),
-                       esc(ch.summary), extra, action=("chapter", ch.id)))
+                           len(ch.skills), ch.minutes, tag),
+                       esc(ch.summary), extra, action=("chapter", ch.id),
+                       last=ch is course.CHAPTERS[-1]))
     if course.UPCOMING:
         out.append(section("Coming next"))
     for i, (name, summary) in enumerate(course.UPCOMING):
@@ -591,7 +605,7 @@ def _home(coach):
     keyboard = ("%d%% of your exercises done with the keyboard. " % round(
         100.0 * stats["keyboard"] / total)) if total >= 5 else ""
     out.append(footer("%sExercises use %s files. %s" % (
-        esc(keyboard), esc(_track_name(coach)), link("Change", "track"))))
+        esc(keyboard), esc(_track_name(coach)), link("Change", "track", cls="go"))))
     return "".join(out)
 
 
@@ -690,10 +704,10 @@ def _step(coach):
         pills(states), NBSP, coach.rep + 1)))
     out.append(paragraph(rich(coach.drill.task), "task"))
     also = [coach.shortcuts.caps(a) for a in s.alternates if coach.shortcuts.keys(a)]
-    if coach.rep == 0:
+    # The same size whenever they show: the third exercise, from memory,
+    # hides them unless the learner asks
+    if coach.rep < 2 or coach.hinted:
         out.append(keys(chords, "lg"))
-    elif coach.rep == 1 or coach.hinted:
-        out.append(keys(chords, "md"))
     for aside in (s.clash_for(_platform(coach)), s.note_for(_platform(coach))):
         if aside and (coach.rep < 2 or coach.hinted):
             out.append(paragraph(rich(aside), "muted small"))
