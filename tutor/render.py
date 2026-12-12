@@ -206,13 +206,15 @@ def _code_text(line):
 def rich(text):
     """Escaped text, with `code` shown as inline code.
 
-    A long piece of code at the end of a sentence goes on its own line, so the
-    sentence doesn't break in the middle of it.
+    Code at the end of a sentence goes on its own line when it follows a
+    colon (a quoted line, whatever its length, so every exercise of a step
+    looks the same), or when it is long, so the sentence doesn't break in
+    the middle of it.
     """
-    end = re.search(r"`([^`]{25,})`\.?$", text)
-    if end:
+    end = re.search(r"(:\s*)?`([^`]+)`\.?$", text)
+    if end and (end.group(1) or len(end.group(2)) >= 25):
         return '%s<div class="code-line">%s</div>' % (
-            rich(text[:end.start()].rstrip() + ":"), _code_text(end.group(1)))
+            rich(text[:end.start()].rstrip() + ":"), _code_text(end.group(2)))
     parts = re.split(r"`([^`]*)`", text)
     out = []
     for i, part in enumerate(parts):
@@ -686,7 +688,7 @@ def _step(coach):
     if coach.step_done:
         fb = coach.feedback or {}
         last = (" in %.1f s" % fb["seconds"]) if fb.get("seconds") is not None else ""
-        out.append(keys(chords, "md"))
+        out.append(keys(chords, "lg"))
         out.append(callout("success", "Three for three.", "The last one from memory%s%s.%s" % (
             last, ", with the keys shown" if coach.hinted else "",
             ' <span class="accent">New best!</span>' if fb.get("best") else "")))
@@ -698,14 +700,10 @@ def _step(coach):
         out.append(footer(link("Home", "home")))
         return "".join(out)
     out.append(picture(s.id))
-    states = ["done" if i < coach.rep or (i == coach.rep and coach.rep_done) else
-              "now" if i == coach.rep else "" for i in range(3)]
-    out.append(label('<span class="small-pills">%s</span>%sExercise %d of 3' % (
-        pills(states), NBSP, coach.rep + 1)))
-    out.append(paragraph(rich(coach.drill.task), "task"))
+    # The keys come before the task: tasks quote code of any length, and the
+    # keys stay put from one exercise to the next. The same size whenever
+    # they show; the third exercise, from memory, hides them unless asked
     also = [coach.shortcuts.caps(a) for a in s.alternates if coach.shortcuts.keys(a)]
-    # The same size whenever they show: the third exercise, from memory,
-    # hides them unless the learner asks
     if coach.rep < 2 or coach.hinted:
         out.append(keys(chords, "lg"))
     for aside in (s.clash_for(_platform(coach)), s.note_for(_platform(coach))):
@@ -721,6 +719,11 @@ def _step(coach):
                            "Press the keys without looking. Stuck? %s, or %s.%s" % (
                                link("Get a memory hook", "hook"),
                                link("show the keys", "hint"), hook)))
+    states = ["done" if i < coach.rep or (i == coach.rep and coach.rep_done) else
+              "now" if i == coach.rep else "" for i in range(3)]
+    out.append(label('<span class="small-pills">%s</span>%sExercise %d of 3' % (
+        pills(states), NBSP, coach.rep + 1)))
+    out.append(paragraph(rich(coach.drill.task), "task"))
     if coach.rep_done:
         head, body = _done_line(coach.feedback, s.done, "Here comes the next one.")
         out.append(callout("success", head, body))

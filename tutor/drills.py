@@ -296,8 +296,8 @@ def add_line_after(rng, level, track):
     lines = _sample(rng, kit.pool, 4 + level, 6 + level)
     row = rng.randint(0, len(lines) - 2)
     return _make("add_line_after", rng, kit, lines, row,
-                 "Make room for a new line in %s, right below %s." % (code(kit.file),
-                                                                     code(lines[row])),
+                 "Make room for a new line in %s, right below this one: %s."
+                 % (code(kit.file), code(lines[row])),
                  "add a line")
 
 
@@ -307,8 +307,8 @@ def add_line_before(rng, level, track):
     # Not the last line: there, moving the line down looks just the same
     row = rng.randint(1, len(lines) - 2)
     return _make("add_line_before", rng, kit, lines, row,
-                 "Make room for a new line in %s, right above %s." % (code(kit.file),
-                                                                     code(lines[row])),
+                 "Make room for a new line in %s, right above this one: %s."
+                 % (code(kit.file), code(lines[row])),
                  "add a line")
 
 
@@ -317,8 +317,8 @@ def duplicate_line(rng, level, track):
     lines = _sample(rng, kit.pool, 4 + level, 6 + level)
     row = rng.randint(0, len(lines) - 1)
     return _make("duplicate_line", rng, kit, lines, row,
-                 "You need another line like %s, to edit into a new one. Duplicate it."
-                 % code(lines[row]),
+                 "You need another line like this one, to edit into a new one. Duplicate "
+                 "it: %s." % code(lines[row]),
                  "duplicate")
 
 
@@ -329,10 +329,11 @@ def delete_line(rng, level, track):
     if kit.debug and rng.random() < 0.5:
         leftover = rng.choice(kit.debug)
         lines.insert(row, leftover)
-        task = "Delete the leftover %s before you commit." % code(leftover)
+        task = "Delete the leftover line before you commit: %s." % code(leftover)
     else:
         lines.insert(row, lines[rng.randint(0, row - 1)])
-        task = "%s is in %s twice. Delete the repeat." % (code(lines[row]), code(kit.file))
+        task = "This line is in %s twice. Delete the repeat: %s." % (code(kit.file),
+                                                                     code(lines[row]))
     return _make("delete_line", rng, kit, lines, row, task, "delete")
 
 
@@ -356,7 +357,8 @@ def swap_line_up(rng, level, track):
     kit, lines, row, distance = _misplace(rng, level, True, track)
     where = "one line" if distance == 1 else "two lines"
     return _make("swap_line_up", rng, kit, lines, row,
-                 "%s comes too late in the %s. Move it up %s." % (code(lines[row]), kit.what, where),
+                 "This line comes too late in the %s. Move it up %s: %s."
+                 % (kit.what, where, code(lines[row])),
                  "move up", times=distance)
 
 
@@ -364,8 +366,8 @@ def swap_line_down(rng, level, track):
     kit, lines, row, distance = _misplace(rng, level, False, track)
     where = "one line" if distance == 1 else "two lines"
     return _make("swap_line_down", rng, kit, lines, row,
-                 "%s comes too early in the %s. Move it down %s."
-                 % (code(lines[row]), kit.what, where),
+                 "This line comes too early in the %s. Move it down %s: %s."
+                 % (kit.what, where, code(lines[row])),
                  "move down", times=distance)
 
 
@@ -780,18 +782,20 @@ def _block_drill(rng, level, track, skill):
     if skill == "indent":
         row = rng.choice(body)
         lines[row] = lines[row][4:]
-        task = "%s belongs inside the block above it. Indent it." % code(lines[row].strip())
+        task = "This line belongs inside the block above it. Indent it: %s." % code(
+            lines[row].strip())
         sels = None
     elif skill == "unindent":
         if top and rng.random() < 0.5:
             row = rng.choice(top)
             lines[row] = "    " + lines[row]
-            task = "%s should run at the top level, not inside the block. Unindent it." % (
-                code(lines[row].strip()))
+            task = ("This line should run at the top level, not inside the block. "
+                    "Unindent it: %s." % code(lines[row].strip()))
         else:
             row = rng.choice(body)
             lines[row] = "    " + lines[row]
-            task = "%s is indented one level too far. Unindent it." % code(lines[row].strip())
+            task = "This line is indented one level too far. Unindent it: %s." % code(
+                lines[row].strip())
         sels = None
     else:
         runs = [i for i in body if i + 1 in body]
@@ -840,9 +844,10 @@ def toggle_comment(rng, level, track):
         if kit.debug and rng.random() < 0.5:
             line = rng.choice(kit.debug)
             lines.insert(row, line)
-            task = "Comment out %s for now, without deleting it." % code(line)
+            task = "Comment out this line for now, without deleting it: %s." % code(line)
         elif rng.random() < 0.5:
-            task = "Comment out %s for now, without deleting it." % code(lines[row])
+            task = "Comment out this line for now, without deleting it: %s." % code(
+                lines[row])
         else:
             original = lines[row]
             start = edits.Buffer([original], 0, 0, syntax=kit.syntax)
