@@ -121,7 +121,7 @@ a { color: {accent}; text-decoration: none; }
 .row-title a { color: {text}; }
 .row-body { font-size: {sm}; color: {muted}; line-height: 1.6; }
 .list { margin: 0 0 {gap} 0; }
-.item { padding: {s1} 0; line-height: 2; }
+.item { padding: {s2} 0; line-height: 2; }
 .item-name { display: inline-block; width: 13.5rem; }
 .num { font-weight: bold; color: {accent}; }
 .hint { font-size: {sm}; color: {muted}; font-weight: normal; }
