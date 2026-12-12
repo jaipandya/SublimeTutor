@@ -18,7 +18,7 @@ docker build -q -t sublime-tutor-linux tools/linux >/dev/null
 if [ "${INSTALL:-}" = 1 ]; then
   # Play what Package Control installs: the archive, as a zipped package.
   # git stash create covers changes not committed yet
-  tree=$(git stash create)
+  tree=$(git stash create || true)
   git archive --format=zip -o "$SHOTS/Sublime Tutor.sublime-package" "${tree:-HEAD}"
 fi
 PROBE_MOUNT=()

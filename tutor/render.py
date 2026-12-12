@@ -125,7 +125,7 @@ a.whole { display: block; color: {text}; }
 .item { padding: {s2} 0; line-height: 2; }
 .item-name { display: inline-block; width: 13.5rem; }
 .num { font-weight: bold; color: {accent}; }
-.chapter-num { display: inline-block; width: 2.1rem; }
+.chapter-num { display: inline-block; width: 1.15rem; }
 .hint { font-size: {sm}; color: {muted}; font-weight: normal; }
 
 .choices { margin: 0 0 {s3} 0; }
@@ -574,9 +574,10 @@ def _home(coach):
             strengths = [leitner.strength(p, s.id, course.formats(s.id)) for s in ch.skills]
             extra = '<br><span class="row-body">%s%sStrength</span>' % (
                 meter(sum(strengths) / len(strengths), 10), NBSP * 2)
-        out.append(row('<span class="num chapter-num">%d</span>%s%s<span class="hint">%d '
+        # A space after the number, so 10 doesn't touch its title in a wide font
+        out.append(row('<span class="num chapter-num">%d</span>%s%s%s<span class="hint">%d '
                        'shortcuts, about %d minutes</span>' % (
-                           ch.number, esc(ch.title), NBSP * 3,
+                           ch.number, NBSP, esc(ch.title), NBSP * 3,
                            len(ch.skills), ch.minutes),
                        esc(ch.summary), extra, action=("chapter", ch.id)))
     if course.UPCOMING:
