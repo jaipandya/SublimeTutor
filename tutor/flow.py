@@ -36,8 +36,9 @@ class Coach:
         self.rng = random.Random(seed)
         self.observing = observing  # whether key presses can be told apart from menus
         # Where the coach hasn't been tried with real key presses (Windows): a
-        # right result counts, however it was reached, and the coach never says
-        # the keys weren't used
+        # right result counts, however it was reached, as long as something
+        # was done (an exercise can start where it ends, such as Jump back),
+        # and the coach never says the keys weren't used
         self.forgiving = forgiving
         self.effects = []
         self.feedback = None        # {"kind": "good"|"wrong"|"hand"|"progress", "text": …}
@@ -550,7 +551,7 @@ class Coach:
                 # Another shortcut of the exercise, such as Next result before
                 # Previous result, can pass through the goal
                 self.feedback = None
-            elif used or self.forgiving:
+            elif used or (self.forgiving and commands):
                 keyed = used.get("keyed") if used and self.observing else None
                 if self.forgiving and not keyed:
                     keyed = None

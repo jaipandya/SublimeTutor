@@ -125,6 +125,7 @@ a.whole { display: block; color: {text}; }
 .item { padding: {s2} 0; line-height: 2; }
 .item-name { display: inline-block; width: 13.5rem; }
 .num { font-weight: bold; color: {accent}; }
+.chapter-num { display: inline-block; width: 2.1rem; }
 .hint { font-size: {sm}; color: {muted}; font-weight: normal; }
 
 .choices { margin: 0 0 {s3} 0; }
@@ -573,9 +574,9 @@ def _home(coach):
             strengths = [leitner.strength(p, s.id, course.formats(s.id)) for s in ch.skills]
             extra = '<br><span class="row-body">%s%sStrength</span>' % (
                 meter(sum(strengths) / len(strengths), 10), NBSP * 2)
-        out.append(row('<span class="num">%d</span>%s%s%s<span class="hint">%d shortcuts, '
-                       'about %d minutes</span>' % (
-                           ch.number, NBSP * 3, esc(ch.title), NBSP * 3,
+        out.append(row('<span class="num chapter-num">%d</span>%s%s<span class="hint">%d '
+                       'shortcuts, about %d minutes</span>' % (
+                           ch.number, esc(ch.title), NBSP * 3,
                            len(ch.skills), ch.minutes),
                        esc(ch.summary), extra, action=("chapter", ch.id)))
     if course.UPCOMING:
@@ -634,7 +635,7 @@ def _feedback(coach):
     untried = (" Sublime Tutor hasn't been tried on Windows with real key presses yet: if the "
                "shortcut doesn't work here, %s and %s." % (link("skip it", "skip"),
                                                           link("tell us", "report"))
-               if getattr(coach, "forgiving", False) else "")
+               if getattr(coach, "forgiving", False) and _platform(coach) == "windows" else "")
     if kind == "wrong":
         other, _ = course.skill(fb["skill"])
         return callout("danger", "That was %s." % esc(other.title.lower()),
@@ -857,6 +858,11 @@ def _summary(coach):
             if getattr(coach, "round_best", False) else " Your best is %.1f." %
             record.get("best_round", seconds))))
     soon = len(leitner.due(p, p["chapters_done"], coach.day + 1))
+    if all(p["chapters"].get(c.id, {}).get("done") for c in course.CHAPTERS):
+        out.append(callout("success", "That's the whole course.",
+                           "You've learnt all %d shortcuts. Review brings each one back just "
+                           "before you'd forget it, and Practice asks about your weakest ones "
+                           "whenever you like." % sum(len(c.skills) for c in course.CHAPTERS)))
     out.append(section("What happens next"))
     out.append(paragraph("%d question%s come%s back tomorrow, the ones you're least sure of "
                          "first. Each time you get one right, it waits longer before it comes "

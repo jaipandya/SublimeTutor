@@ -432,6 +432,8 @@ FIND = Chapter(
               "Rename something across a whole file in one go.",
               "Check the match count in the panel before replacing everything.",
               "Replaced", "Return, with two modifiers, in the Replace panel.",
+              note={"osx": "The Replace panel opens with Cmd+Option+F.",
+                    "other": "The Replace panel opens with Ctrl+H."},
               clash={"osx": "Window managers such as Rectangle, and Raycast's window commands, "
                      "often use Ctrl+Option+Return to fill the screen. If nothing happens "
                      "here, click Replace All in the panel, or press Skip."}),
@@ -556,17 +558,19 @@ PANES = Chapter(
               "Switch between side-by-side files without the mouse.",
               "The number is the column: 1 for the first, 2 for the second.",
               "Moved", "1, with Ctrl.",
-              clash={"osx": "macOS uses Ctrl with a number to switch between desktops, if you "
-                     "have several. If nothing happens here, turn that off in System Settings, "
-                     "Keyboard, Keyboard Shortcuts, Mission Control, or press Skip."}),
+              clash={"osx": "If you've turned on macOS's shortcuts for switching desktops, "
+                     "they take Ctrl with a number. If nothing happens here, turn them off in "
+                     "System Settings, Keyboard, Keyboard Shortcuts, Mission Control, or press "
+                     "Skip."}),
         Skill("focus_group_2", "Go to the second column",
               "Moves the keyboard to the second column.",
               "The same as going to the first column, one column along.",
               "Pair it with moving a file there to set up a side-by-side view.",
               "Moved", "2, with Ctrl.",
-              clash={"osx": "macOS uses Ctrl with a number to switch between desktops, if you "
-                     "have several. If nothing happens here, turn that off in System Settings, "
-                     "Keyboard, Keyboard Shortcuts, Mission Control, or press Skip."}),
+              clash={"osx": "If you've turned on macOS's shortcuts for switching desktops, "
+                     "they take Ctrl with a number. If nothing happens here, turn them off in "
+                     "System Settings, Keyboard, Keyboard Shortcuts, Mission Control, or press "
+                     "Skip."}),
         Skill("move_to_group_1", "Move a file to the first column",
               "Moves the tab in front into the first column.",
               "Rearrange side-by-side files without dragging tabs.",
@@ -687,8 +691,8 @@ POWER = Chapter(
               "Copy several things, then paste each where it goes.",
               "Copy freely: nothing is lost when you copy something new.",
               "Pasted", "Two steps: the K prefix, then V, as in paste.",
-              note="The list keeps the keyboard until you choose: pick with the arrow keys and "
-                   "Return, or press Escape to close it without pasting."),
+              note="The list keeps the keyboard until you choose. Escape closes it without "
+                   "pasting."),
         Skill("find_in_files", "Find in Files",
               "Searches every file in the project, and lists the matches.",
               "Find everywhere a function, a setting or a message is used.",

@@ -153,8 +153,8 @@ Return to start the first chapter.
 A few shortcuts use keys that other programs often take first: launchers
 such as Raycast and Alfred (Cmd+Shift+Space), switching input sources
 (Ctrl+Space), window managers such as Rectangle (Ctrl+Option+Return),
-switching desktops (Ctrl with a number on macOS, Ctrl with a function key
-on KDE) and some Windows graphics drivers (Ctrl+Alt with an arrow). The
+switching desktops (Ctrl with a number on macOS, if its desktop
+shortcuts are on, and Ctrl with a function key on KDE) and some Windows graphics drivers (Ctrl+Alt with an arrow). The
 coach says so on those steps. If nothing happens when you press them, change
 the other program's shortcut or skip the exercise.
 

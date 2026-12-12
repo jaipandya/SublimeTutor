@@ -335,14 +335,15 @@ class StoreTests(unittest.TestCase):
 class Player:
     """Plays the coach the way the plugin does: effects in, commands out."""
 
-    def __init__(self, platform="osx", progress=None, seed=1, day=740000, track="mix"):
+    def __init__(self, platform="osx", progress=None, seed=1, day=740000, track="mix",
+                 forgiving=False):
         self.sc = keys.Shortcuts(TABLE, platform)
         self.time = [0.0]
         if progress is None:
             progress = store.fresh()
             progress["track"] = track
         self.coach = flow.Coach(progress, self.sc, day, seed=seed,
-                                clock=lambda: self.time[0])
+                                clock=lambda: self.time[0], forgiving=forgiving)
         self.buf = None
         self.phases = []
         self.flush()
@@ -448,10 +449,42 @@ class FlowTests(unittest.TestCase):
         # Windows hasn't been played with real key presses: the right text,
         # even with no command heard, passes, and the keys aren't questioned
         p = self.start_first_step(forgiving=True)
-        p.coach.changed(p.coach.drill.expected.copy(), [])
+        typed = [{"command": "insert", "args": {"characters": "x"}, "keyed": None}]
+        p.coach.changed(p.coach.drill.expected.copy(), typed)
         self.assertTrue(p.coach.rep_done)
         self.assertIsNone(p.coach.feedback["keyed"])
         self.assertEqual(p.coach.progress["stats"]["other"], 0)
+
+    def test_where_untried_nothing_passes_before_something_is_done(self):
+        # Jump back starts where it ends: forgiving must still wait for keys.
+        # Every exercise of every chapter, as loaded, with nothing done yet
+        checked = 0
+        for ch in course.CHAPTERS:
+            p = Player(platform="windows", forgiving=True, track="python")
+            p.act("chapter", ch.id)
+            p.act("next")
+            while p.coach.screen == "warmup":
+                p.answer(lambda q: q.correct)
+            while p.coach.screen == "step":
+                drill = p.coach.drill
+                start = drill.start.copy()
+                window = {"file": None, "row": start.sels[0][1][0]}
+                p.coach.changed(start, [], window)
+                with self.subTest(chapter=ch.id, skill=drill.skill):
+                    self.assertFalse(p.coach.rep_done)
+                checked += 1
+                p.solve(drill)
+                while not p.coach.step_done:
+                    p.solve(p.coach.drill)
+                p.act("next")
+        self.assertEqual(checked, sum(len(ch.skills) for ch in course.CHAPTERS))
+
+    def test_where_untried_every_chapter_can_be_played(self):
+        for ch in course.CHAPTERS:
+            p = Player(platform="windows", forgiving=True)
+            p.play_chapter(chapter=ch.id)
+            with self.subTest(chapter=ch.id):
+                self.assertIn(p.coach.screen, ("summary", "speed"))
 
     def test_elsewhere_a_right_result_without_the_shortcut_is_by_hand(self):
         p = self.start_first_step(forgiving=False)
@@ -467,6 +500,17 @@ class FlowTests(unittest.TestCase):
         html = render.render(p.coach)
         self.assertIn("tried on Windows", html)
         self.assertIn("subl:sublime_tutor_action", html)
+
+    def test_finishing_the_last_chapter_finishes_the_course(self):
+        p = Player()
+        for ch in course.CHAPTERS:
+            p.play_chapter(chapter=ch.id)
+            while p.coach.screen == "speed":
+                p.solve(p.coach.question.drill)
+            last = render.render(p.coach)
+            with self.subTest(chapter=ch.id):
+                self.assertEqual("whole course" in last, ch is course.CHAPTERS[-1])
+            p.act("next")
 
     def test_report_a_problem_names_the_shortcut(self):
         p = self.start_first_step(forgiving=False)

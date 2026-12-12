@@ -107,6 +107,12 @@ def today():
     return datetime.date.today().toordinal()
 
 
+def forgiving():
+    """The forgiving setting: on for Windows unless the learner says otherwise."""
+    value = sublime.load_settings(SETTINGS).get("forgiving")
+    return sublime.platform() == "windows" if value is None else bool(value)
+
+
 def package_version():
     """The newest version in messages.json."""
     try:
@@ -149,9 +155,8 @@ class Session:
         if not window.project_data():
             window.set_project_data({"folders": [{"path": self.project,
                                                   "name": "Practice project"}]})
-        # Windows hasn't been played with real key presses: be forgiving there
         self.coach = Coach(load_progress(), Shortcuts(shortcut_table(), sublime.platform()),
-                           today(), forgiving=sublime.platform() == "windows")
+                           today(), forgiving=forgiving())
         self.flush()
         sublime.set_timeout(self.keep_keyboard, KEYBOARD_CHECK_MS)
 
@@ -718,10 +723,12 @@ def start_jumps(window, view):
     try:
         from Default import history_list
         history_list.jump_history_dict.pop(window.id(), None)
+        # Record the place directly, not with the add_jump_record command: a
+        # command between two presses of Select next occurrence stops it
+        # matching whole words, so a fast learner would select part of a name
+        history_list._history_for_window(window).push_selection(view)
     except Exception:  # an older or changed Default package: leave it be
-        return
-    view.run_command("add_jump_record",
-                     {"selection": [[r.a, r.b] for r in view.sel()]})
+        pass
 
 
 def forget(window_id):

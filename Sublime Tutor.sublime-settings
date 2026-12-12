@@ -4,4 +4,9 @@
 
     // Font size in the practice file. Leave it null to use your own.
     "practice_font_size": null,
+
+    // Count a right result however you reached it, and never question
+    // whether the keys were used. null means on for Windows, where Sublime
+    // Tutor hasn't been tried with real key presses yet, and off elsewhere.
+    "forgiving": null,
 }
