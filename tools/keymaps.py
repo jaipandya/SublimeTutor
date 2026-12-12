@@ -32,20 +32,22 @@ HEADER = """\
 
 
 def observed_skills():
-    return [s.id for ch in course.CHAPTERS for s in ch.skills]
+    return [s for ch in course.CHAPTERS for s in ch.skills]
 
 
 def bindings(table, platform):
     shortcuts = Shortcuts(table, platform)
     out = []
-    for skill_id in observed_skills():
-        keys = shortcuts.keys(skill_id)
-        if not keys:
-            continue
-        out.append({"keys": keys, "command": "sublime_tutor_noop", "context": [
-            PRACTICE,
-            {"key": "sublime_tutor.pressed", "operator": "equal", "operand": skill_id},
-        ]})
+    for skill in observed_skills():
+        # A skill's own keys, and the other shortcuts that do the same
+        for name in (skill.id,) + skill.alternates:
+            keys = shortcuts.keys(name)
+            if not keys:
+                continue
+            out.append({"keys": keys, "command": "sublime_tutor_noop", "context": [
+                PRACTICE,
+                {"key": "sublime_tutor.pressed", "operator": "equal", "operand": skill.id},
+            ]})
     for key in ("enter", "keypad_enter"):
         out.append({"keys": [key], "command": "sublime_tutor_action", "args": {"name": "next"},
                     "context": [PRACTICE, {"key": "sublime_tutor.phase", "operator": "equal",

@@ -96,7 +96,9 @@ def _predict_question(skill_id, shortcuts, pool, rng, track):
         before = edits.Buffer(lines, row, rng.randint(0, len(lines[row])))
         right = edits.apply(skill_id, before)
         results = {right.normalized(): skill_id}
-        others = _others(skill_id, pool)
+        # Wrong answers are other text edits: they have a result to show
+        others = [o for o in _others(skill_id, pool)
+                  if o in edits.OPERATIONS and edits.kind(o) == "edit"]
         rng.shuffle(others)
         for other in others:
             result = edits.apply(other, before).normalized()

@@ -86,12 +86,44 @@ class SublimeTutorListener(sublime_plugin.EventListener):
         if session and view == session.practice:
             session.command_ran(name, args)
 
+    def on_post_window_command(self, window, name, args):
+        if not window.settings().get("sublime_tutor_window"):
+            return
+        session = driver.session_for(window)
+        if session:
+            session.command_ran(name, args, window_command=True)
+
+    def on_activated(self, view):
+        # Opening the command palette or Goto Anything runs no command that
+        # plugins hear about, but its input field becomes active
+        element = view.element()
+        if element in driver.OVERLAY_INPUTS:
+            window = sublime.active_window()
+            session = driver.session_for(window)
+            if session:
+                session.overlay_opened(element, view)
+
+    def on_selection_modified(self, view):
+        # Goto Line and jumps move the cursor without running a text command
+        if not view.settings().get("sublime_tutor_practice"):
+            return
+        session = driver.session_for_view(view)
+        if session and view == session.practice:
+            session.modified()
+
     def on_modified(self, view):
         if not view.settings().get("sublime_tutor_practice"):
             return
         session = driver.session_for_view(view)
         if session and view == session.practice:
             session.modified()
+
+    def on_pre_close(self, view):
+        window = view.window()
+        if window and window.settings().get("sublime_tutor_window"):
+            session = driver.session_for(window)
+            if session:
+                session.view_closed(view)
 
     def on_pre_close_window(self, window):
         driver.forget(window.id())

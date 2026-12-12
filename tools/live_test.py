@@ -38,7 +38,8 @@ PROGRESS = os.path.join(DATA, "Packages", "User", "Sublime Tutor", "progress.jso
 KEY_CODES = {"enter": 36, "keypad_enter": 76, "up": 126, "down": 125, "left": 123,
              "right": 124, "escape": 53, "tab": 48, "backspace": 51, "delete": 117,
              "forward_slash": 44, "f5": 96, "f9": 101, "f12": 111, "home": 115, "end": 119,
-             "pageup": 116, "pagedown": 121, "space": 49, "minus": 27}
+             "pageup": 116, "pagedown": 121, "space": 49, "minus": 27, "-": 27,
+             "f3": 99, "f4": 118, "f6": 97, "backquote": 50, "`": 50}
 MODIFIERS = {"super": "command down", "ctrl": "control down", "alt": "option down",
              "shift": "shift down"}
 
@@ -178,11 +179,24 @@ class Live:
             for skill_id in drills.GENERATORS:
                 for seed in range(seeds):
                     d = drills.generate(skill_id, seed, seed % 3, track)
+                    if d.play:
+                        continue  # played in the Find panel: checked by the key run
                     command, args = self.shortcuts.command(skill_id)
-                    cases.append({"text": d.start.text(),
+                    script = None
+                    if d.kind == "type":
+                        script = []
+                        for step in d.steps:
+                            if step[0] == "skill":
+                                script += [list(self.shortcuts.command(step[1]))] * step[2]
+                            elif step[0] == "key":
+                                script.append(["move", {"by": "characters", "forward": True}])
+                            else:
+                                script.append(["insert", {"characters": step[1]}])
+                    cases.append({"script": script,"text": d.start.text(),
                                   "sels": [list(map(list, s)) for s in d.start.sels],
                                   "syntax": d.syntax, "settings": d.settings,
-                                  "command": command, "args": args, "times": d.times})
+                                  "command": command, "args": args, "times": d.times,
+                                  "until": d.until})
                     expected.append(d)
         path = os.path.join(self.tmp, "cases.json")
         out = os.path.join(self.tmp, "edits.json")
@@ -198,10 +212,14 @@ class Live:
         with open(out) as handle:
             results = json.load(handle)
         for d, r in zip(expected, results):
-            got = edits.Buffer.from_text(r["text"])
+            got = edits.Buffer.from_text(r["text"], sels=r["sels"])
+            if d.until and any(d.solved_by(edits.Buffer.from_text(st["text"], sels=st["sels"]))
+                               for st in r["steps"]):
+                continue
             if not d.solved_by(got):
-                raise Failure("%s in %s doesn't do what the simulator says:\n%s\nexpected:\n%s"
-                              % (d.skill, d.file, got.lines, d.expected.lines))
+                raise Failure("%s in %s doesn't do what the simulator says:\n%s %s\n"
+                              "expected:\n%s %s" % (d.skill, d.file, got.lines, got.regions(),
+                                                     d.expected.lines, d.expected.regions()))
         return len(results)
 
     # ----- the run ---------------------------------------------------------------
@@ -230,9 +248,7 @@ class Live:
                                   and not s["rep_done"], "step %d exercise %d" % (step, rep))
                 self.shot("step%d-rep%d" % (step + 1, rep + 1) if step == 0 or rep == 2
                           else "step%d" % (step + 1))
-                self.press_skill(s["skill"], s["times"])
-                s = self.wait_for(lambda s: s.get("rep_done") or s.get("step_done"),
-                                  "%s to pass" % s["skill"])
+                s = self.do_drill(s, lambda s: s.get("rep_done") or s.get("step_done"))
                 fb = s["feedback"] or {}
                 # None: macOS gave the keys to a menu item, so it can't be told
                 # apart from a click (see Session.command_ran)
@@ -257,9 +273,7 @@ class Live:
             self.shot("speed")
             while s["screen"] == "speed":
                 index = s["index"]
-                self.press_skill(s["skill"], s["times"])
-                s = self.wait_for(lambda s: s["screen"] != "speed" or s["index"] == index + 1,
-                                  "the next speed round exercise")
+                s = self.do_drill(s, lambda s: s["screen"] != "speed" or s["index"] == index + 1)
             self.shot("summary")
             right = s["progress"]["chapters"][self.chapter.id]["right"]
             s = self.enter_until(lambda s: s["screen"] == "home", "the home screen again")
@@ -279,11 +293,45 @@ class Live:
         right = s["progress"]["chapters"][self.chapter.id]["right"]
         return self.finish(s, right)
 
+    def type_text(self, text):
+        script = ['tell application "Sublime Text" to activate', "delay 0.2",
+                  'tell application "System Events" to keystroke %s' % json.dumps(text)]
+        args = []
+        for line in script:
+            args += ["-e", line]
+        subprocess.run(["osascript"] + args, check=True, capture_output=True)
+        time.sleep(0.3)
+
+    def do_drill(self, s, done):
+        """Press the exercise's shortcut, or keep pressing it for an "until" one.
+
+        Scripted exercises (several shortcuts, then typing) play their script.
+        """
+        steps = s.get("play") or s.get("steps") or []
+        if s.get("play") or any(step[0] != "skill" for step in steps) or len(steps) > 1:
+            for step in steps:
+                if step[0] == "skill":
+                    self.press_skill(step[1], step[2] if len(step) > 2 else 1)
+                elif step[0] == "key":
+                    self.press(step[1])
+                else:
+                    self.type_text(step[1])
+            return self.wait_for(done, "%s to pass" % s["skill"])
+        if not s.get("until"):
+            self.press_skill(s["skill"], s["times"])
+            return self.wait_for(done, "%s to pass" % s["skill"])
+        for _ in range(5):
+            self.press_skill(s["skill"])
+            s2 = self.state()
+            if done(s2):
+                return s2
+        return self.wait_for(done, "%s to pass" % s["skill"])
+
     def answer(self, s, kind):
         fmt = s["format"]
         self.shot("%s-%s" % (kind, fmt))
         if fmt == "do":
-            self.press_skill(s["skill"], s["times"])
+            self.do_drill(s, lambda s: s.get("answered"))
         else:
             self.press(str(s["correct"] + 1))
         s = self.wait_for(lambda s: s.get("answered"), "an answer to %s" % fmt)

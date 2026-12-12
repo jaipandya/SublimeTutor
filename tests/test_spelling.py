@@ -57,6 +57,9 @@ def coach_screens():
             page = re.sub(r'<span class="code-inline">.*?</span>', "", page, flags=re.S)
             page = re.sub(r'<div class="code-line">.*?</div>', "", page, flags=re.S)
             page = re.sub(r'<span class="cap">.*?</span>', " ", page, flags=re.S)
+            # Each block is its own sentence: the end of one row and the start of
+            # the next are not a repeated word
+            page = re.sub(r"</div>", " . ", page)
             text = html.unescape(re.sub(r"<[^>]+>", " ", page))
             docs["coach/%s/%s" % (platform, name)] = text
     return docs

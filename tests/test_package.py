@@ -56,12 +56,15 @@ class ResourceFileTests(unittest.TestCase):
             for b in bindings:
                 ctx = b["context"][1]
                 if ctx["key"] == "sublime_tutor.pressed":
-                    observed[ctx["operand"]] = b["keys"]
+                    observed.setdefault(ctx["operand"], set()).add(keys.normalize_keys(b["keys"]))
             with self.subTest(platform=platform):
                 self.assertEqual(sorted(observed), sorted(skills))
-                for skill_id, bound in observed.items():
-                    self.assertEqual(keys.normalize_keys(bound),
-                                     keys.normalize_keys(shortcuts.keys(skill_id)), skill_id)
+                for ch in course.CHAPTERS:
+                    for skill in ch.skills:
+                        wanted = {keys.normalize_keys(shortcuts.keys(name))
+                                  for name in (skill.id,) + skill.alternates
+                                  if shortcuts.keys(name)}
+                        self.assertEqual(observed[skill.id], wanted, skill.id)
 
     def test_example_key_bindings_can_be_opened(self):
         base_file = "${packages}/Sublime Tutor/Example.sublime-keymap"

@@ -91,6 +91,7 @@ class Coach:
     def _load_drill(self, drill):
         self._load(drill.start, drill.marks, drill.note, file=drill.file, syntax=drill.syntax,
                    settings=drill.settings)
+        self.effects[-1]["stage"] = drill.stage
 
     def _timed(self, skill_id):
         """Seconds this exercise took, and whether it's a new best for the skill."""
@@ -500,13 +501,14 @@ class Coach:
         elif s == "challenge":
             self._finish_chapter()
 
-    def changed(self, buffer, commands):
+    def changed(self, buffer, commands, window=None):
         """The practice text changed. commands: what ran since the text was loaded.
 
         Each command is {"command": name, "args": {…}, "keyed": True/False/None},
         where keyed says whether the observer saw the shortcut's keys.
         """
         self.commands = commands
+        self.window = window
         if self.screen == "step" and self.drill and not self.rep_done:
             self._check_drill(buffer, commands, self._step_passed)
         elif self.screen in ("warmup", "quiz", "review", "practice", "speed") and self.drill \
@@ -525,7 +527,7 @@ class Coach:
 
     def _check_drill(self, buffer, commands, passed):
         drill = self.drill
-        if drill.solved_by(buffer):
+        if drill.solved_by(buffer, getattr(self, "window", None)):
             used = self._used(drill.skill, commands)
             if used:
                 keyed = used.get("keyed") if self.observing else None
@@ -533,6 +535,11 @@ class Coach:
                 passed(keyed)
             else:
                 self.feedback = {"kind": "hand"}
+            return
+        if drill.kind in ("type", "goto", "window"):
+            # Mid-way through selecting and typing, or moving around: judge only
+            # the end result
+            self.feedback = None
             return
         for k in range(1, drill.times):
             if buffer.same_text(edits.apply(drill.skill, drill.start, k)):

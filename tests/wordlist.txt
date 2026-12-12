@@ -15,6 +15,7 @@ fn
 foo
 github
 goto
+hotkey
 html
 ios
 jai
@@ -22,9 +23,11 @@ json
 macos
 multi
 mutables
+newline
 osx
 pandya
 popup
+raycast
 screenshot
 sql
 sysadmin
@@ -33,6 +36,7 @@ textmate
 uncomment
 unindent
 unindented
+url
 utf
 versa
 vimtutor

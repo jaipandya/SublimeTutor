@@ -144,6 +144,7 @@ a { color: {accent}; text-decoration: none; }
 .cell.right { background-color: {success_bg}; }
 .cell.wrong { background-color: {danger_bg}; }
 .cell.dim { color: {muted}; }
+.caret { color: {accent}; font-weight: bold; }
 
 .meter { display: inline-block; width: 0.9rem; height: 0.32rem; margin: 0 0.18rem 0 0;
          border-radius: 0.16rem; background-color: {faint}; }
@@ -390,6 +391,24 @@ PICTURES = {
                    {"width": 10}),
     "close_tag": (["<li>Home"], 0, 8, {0: "cur"}, {0: "new"}, {"syntax": "HTML"}),
 }
+
+# Selections and moves: one line of code, the cursor before, the selection or
+# cursor after. skill: (lines, row, col, presses)
+SELECTION_PICTURES = {
+    "expand_to_line": (["a = 1", "send(x, y)", "b = 2"], 1, 3, 1),
+    "expand_to_brackets": (["send(to, subject)"], 0, 8, 1),
+    "expand_to_scope": (["msg = 'Welcome aboard'"], 0, 10, 1),
+    "expand_smart": (["send(to, subject)"], 0, 12, 2),
+    "select_all": (["a = 1", "b = 2"], 0, 2, 1),
+    "goto_matching_bracket": (["send(to, x) + 1"], 0, 4, 1),
+    "line_start": (["    return total"], 0, 12, 1),
+    "line_end": (["    return total"], 0, 6, 1),
+    "find_under_expand": (["user = get(user_id)", "log(user)"], 0, 1, 2),
+    "quick_find_all": (["user = get(user_id)", "log(user)"], 0, 1, 1),
+    "split_into_lines": (["a = 1", "b = 2"], 0, 0, 1),
+    "column_select_down": (["a = 1", "b = 2", "c = 3"], 0, 0, 2),
+    "column_select_up": (["a = 1", "b = 2", "c = 3"], 2, 0, 2),
+}
 PICTURE = LINES
 
 
@@ -405,11 +424,53 @@ def picture_buffer(skill_id):
                         wrap_width=extra.get("width", 0))
 
 
-def picture(skill_id):
-    """Before and after, side by side, drawn by the simulator: it can't be wrong.
+def _marked(line, row, sels, cursor_only):
+    """A code line with the selections highlighted, or the cursor drawn."""
+    marks = []
+    for (r1, c1), (r2, c2) in sorted(tuple(sorted(s)) for s in sels):
+        if (r1, c1) == (r2, c2):
+            if r1 == row:
+                marks.append((c1, c1))
+        elif r1 <= row <= r2:
+            start = c1 if r1 == row else 0
+            end = c2 if r2 == row else len(line)
+            if r2 > row or c2 > 0:
+                marks.append((start, end))
+    out, at = [], 0
+    for start, end in marks:
+        out.append(esc(line[at:start]).replace(" ", NBSP))
+        if start == end:
+            out.append('<span class="caret">%s</span>' % CARET)
+        else:
+            out.append('<span class="cell new">%s</span>' % esc(line[start:end]).replace(
+                " ", NBSP))
+        at = end
+    out.append(esc(line[at:]).replace(" ", NBSP))
+    return "".join(out) or NBSP
 
-    Pictures of edits inside a line show the cursor.
+
+def _selection_picture(skill_id):
+    lines, row, col, presses = SELECTION_PICTURES[skill_id]
+    before = edits.Buffer(lines, row, col)
+    if skill_id == "split_into_lines":
+        before.sels = [((0, 0), (len(lines) - 1, len(lines[-1])))]
+    after = edits.apply(skill_id, before, presses)
+    rows = ['<div><span class="cell label">Before</span></div>']
+    rows += ["<div>%s</div>" % _marked(l, i, before.sels, True) for i, l in enumerate(lines)]
+    rows.append('<div><span class="cell label">After%s</span></div>' % (
+        ", pressed %d times" % presses if presses > 1 else ""))
+    rows += ["<div>%s</div>" % _marked(l, i, after.sels, False) for i, l in enumerate(lines)]
+    return '<div class="code">%s</div>' % "".join(rows)
+
+
+def picture(skill_id):
+    """Before and after, drawn by the simulator: it can't be wrong.
+
+    Pictures of edits inside a line show the cursor; pictures of selections
+    show what ends up selected.
     """
+    if skill_id in SELECTION_PICTURES:
+        return _selection_picture(skill_id)
     if skill_id not in PICTURES:
         return ""
     lines, row, col, marks_before, marks_after, extra = _spec(skill_id)
@@ -496,7 +557,8 @@ def _home(coach):
                            ch.number, NBSP * 3, link(esc(ch.title), "chapter", ch.id), NBSP * 3,
                            len(ch.skills), ch.minutes),
                        esc(ch.summary), extra))
-    out.append(section("Coming next"))
+    if course.UPCOMING:
+        out.append(section("Coming next"))
     for i, (name, summary) in enumerate(course.UPCOMING):
         out.append(paragraph('%d%s<span class="strong">%s</span>%s%s' % (
             len(course.CHAPTERS) + i + 1, NBSP * 3, esc(name), NBSP * 2, esc(summary)),
@@ -599,10 +661,17 @@ def _step(coach):
     out.append(label('<span class="small-pills">%s</span>%sExercise %d of 3' % (
         pills(states), NBSP, coach.rep + 1)))
     out.append(paragraph(rich(coach.drill.task), "task"))
+    also = [coach.shortcuts.caps(a) for a in s.alternates if coach.shortcuts.keys(a)]
     if coach.rep == 0:
         out.append(keys(chords, "lg"))
     elif coach.rep == 1 or coach.hinted:
         out.append(keys(chords, "md"))
+    clash = s.clash_for(_platform(coach))
+    if clash and (coach.rep < 2 or coach.hinted):
+        out.append(paragraph(rich(clash), "muted small"))
+    if also and (coach.rep < 2 or coach.hinted):
+        out.append(paragraph("Also works: %s" % ("%sor%s" % (NBSP * 2, NBSP * 2)).join(
+            small_keys(a) for a in also), "muted small"))
     else:
         hook = ('<br><span class="muted">%s</span>' % rich(s.hint_for(_platform(coach)))) \
             if getattr(coach, "show_hook", False) else ""

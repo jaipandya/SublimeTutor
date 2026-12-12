@@ -148,7 +148,8 @@ KITS = [
         what="git steps"),
     Kit("deploy.sh", "bash", ("ops",),
         pool=["export APP_ENV=production", "export PORT=8080", "export LOG_LEVEL=info",
-              "export WORKERS=4", "export TZ=UTC", "export NODE_ENV=production"],
+              "export WORKERS=4", "export TZ=UTC", "export NODE_ENV=production",
+              "export BACKUP=/backups/app-$(date +%F).sql"],
         ordered=[["cd /srv/app", "git pull --rebase", "npm ci", "npm run build",
                   "sudo systemctl restart app", "curl -fsS http://localhost:8080/health"],
                  ["sudo apt update", "sudo apt install -y nginx",
@@ -199,11 +200,28 @@ class Drill:
     """One exercise: start here, end there, with this many presses."""
 
     __slots__ = ("skill", "start", "expected", "marks", "task", "note", "times", "file",
-                 "syntax", "settings")
+                 "syntax", "settings", "until", "steps", "play", "any_match", "target", "stage")
 
     def __init__(self, skill, start, expected, marks, task, note, times=1, file="practice.txt",
                  syntax=PLAIN, settings=None):
         self.settings = settings or {}  # view settings for the exercise, such as a ruler
+        # Press until it's right: the number of presses depends on the language
+        self.until = False
+        # The whole script, when an exercise is more than one shortcut: steps of
+        # ("skill", name, presses), ("key", "right") and ("type", text)
+        self.steps = [("skill", skill, times)]
+        # What the learner presses and types, when that differs from the steps
+        # (in the Find panel): ("skill", name), ("key", key) and ("type", text)
+        self.play = None
+        # Find: any match of this text selected will do, since typing in the
+        # panel already highlights the first one
+        self.any_match = None
+        # Goto: where you should end up, (file or None for the practice file, row
+        # or None for anywhere in it). Window exercises: a dict of what the window
+        # should look like, compared with the driver's report (see Session.where)
+        self.target = None
+        # Window exercises: how to set the window up first, such as extra tabs
+        self.stage = None
         self.skill = skill
         self.start = start
         self.expected = expected
@@ -214,8 +232,39 @@ class Drill:
         self.file = file
         self.syntax = syntax
 
-    def solved_by(self, buffer):
-        return buffer.same_text(self.expected)
+    @property
+    def kind(self):
+        return edits.kind(self.skill)
+
+    def solved_by(self, buffer, window=None):
+        """Edits are judged by the text; selections and moves by where they end.
+
+        window: what's open, for Goto exercises: {"file": name or None for the
+        practice file, "row": the cursor's row there}.
+        """
+        if isinstance(self.target, dict):
+            # "min_" keys are at-least counts; the rest must match exactly
+            return window is not None and all(
+                (window.get(k, 0) >= v) if k.startswith("min_") else window.get(k) == v
+                for k, v in self.target.items())
+        if self.target:
+            file, row = self.target
+            if window is None:
+                window = {"file": None, "row": buffer.row}
+            return window.get("file") == file and (row is None or window.get("row") == row)
+        if not buffer.same_text(self.expected):
+            return False
+        if self.any_match:
+            hits = edits._matches(buffer, self.any_match)
+            regions = buffer.regions()
+            return len(regions) == 1 and any(
+                regions[0] == (buffer.point(i), buffer.point(i + len(self.any_match)))
+                for i in hits)
+        if self.kind == "select":
+            return buffer.regions() == self.expected.regions()
+        if self.kind == "move":
+            return (buffer.row, buffer.col) == (self.expected.row, self.expected.col)
+        return True
 
 
 def _sample(rng, items, lo, hi):
@@ -521,6 +570,39 @@ NOTES = {
     "sort_lines": "sort",
     "wrap_lines": "wrap",
     "close_tag": "close the tag",
+    "find_under_expand": "start here",
+    "quick_skip": "start here",
+    "quick_find_all": "start here",
+    "split_into_lines": "selected",
+    "column_select_down": "start here",
+    "column_select_up": "start here",
+    "soft_undo": "start here",
+    "find": "search this file",
+    "use_selection_for_find": "start here",
+    "find_next": "start here",
+    "find_prev": "start here",
+    "quick_find": "start here",
+    "incremental_find": "search this file",
+    "find_all": "search this file",
+    "replace_all": "search this file",
+    "goto_anything": "",
+    "goto_symbol": "",
+    "goto_line": "",
+    "jump_back": "you are here",
+    "jump_forward": "you are here",
+    "goto_symbol_in_project": "",
+    "goto_definition": "on the name",
+    "goto_reference": "on the name",
+    "next_tab": "", "prev_tab": "", "close_tab": "", "reopen_closed_tab": "", "new_file": "",
+    "layout_two_columns": "", "layout_single": "", "focus_group_1": "", "focus_group_2": "",
+    "move_to_group_1": "", "move_to_group_2": "", "toggle_side_bar": "", "add_tab_right": "",
+    "unselect_other_tabs": "",
+    "fold": "fold this", "unfold": "unfold this", "fold_all": "", "unfold_all": "",
+    "next_modification": "changed", "prev_modification": "changed",
+    "toggle_inline_diff": "changed", "revert_hunk": "revert this",
+    "command_palette": "", "console": "", "toggle_spell_check": "", "auto_complete": "finish this",
+    "paste_from_history": "paste here", "find_in_files": "", "next_result": "",
+    "prev_result": "",
 }
 
 
@@ -837,6 +919,1009 @@ def close_tag(rng, level, track):
                  NOTES["close_tag"], 1, HTML_KIT.file, HTML_KIT.syntax)
 
 
+# ----- chapter 4: selections ----------------------------------------------------------
+
+# Multi-line brackets, for jumping to the one that closes a block
+BRACKET_BLOCKS = [
+    ("app.py", "python", ("python",),
+     ["settings = {", "    'debug': False,", "    'port': 8000,", "    'workers': 4,", "}", "",
+      "app.run(**settings)"]),
+    ("app.py", "python", ("python",),
+     ["ALLOWED_HOSTS = [", "    'example.com',", "    'www.example.com',",
+      "    'api.example.com',", "]", "", "check_hosts(ALLOWED_HOSTS)"]),
+]
+
+
+def _lines_with(track, test):
+    """(kit, line) pairs from the track's files where test(line) holds.
+
+    Falls back to every file when the track has none.
+    """
+    return [(k, l) for k, l in _all_lines(track) if test(l)] or \
+        [(k, l) for k, l in _all_lines("mix") if test(l)]
+
+
+def _in_file(rng, kit, line, level, track):
+    """The line among a few others from its file: (lines, row)."""
+    around = [l for k, l in _all_lines(track) if k is kit and l != line]
+    context = rng.sample(around, min(len(around), 2 + level)) if around else []
+    split = rng.randint(0, len(context))
+    return context[:split] + [line] + context[split:], split
+
+
+def _select_drill(skill, rng, kit, lines, row, col, task, note, times=1, sels=None):
+    start = edits.Buffer(lines, row, col, sels=sels, syntax=kit.syntax)
+    expected = edits.apply(skill, start, times)
+    return Drill(skill, start, expected, [row], task, note, times, kit.file, kit.syntax)
+
+
+def expand_to_line(rng, level, track):
+    kit, line = rng.choice(_all_lines(track))
+    lines, row = _in_file(rng, kit, line, level, track)
+    times = 2 if level == 2 and row < len(lines) - 1 else 1
+    task = "Select the outlined line, newline and all." if times == 1 else \
+        "Select the outlined line and the one below it: press it twice."
+    return _select_drill("expand_to_line", rng, kit, lines, row, rng.randint(0, len(line)),
+                         task, "select this line", times)
+
+
+def _inside_brackets(line):
+    return [(o, c) for o, c in edits._bracket_pairs(line) if c - o > 2]
+
+
+def _free_columns(line, o, c):
+    """Columns inside the pair (o, c) that are not inside a smaller pair in it."""
+    inner = [(a, b) for a, b in edits._bracket_pairs(line) if o < a and b < c]
+    return [col for col in range(o + 1, c) if not any(a < col <= b for a, b in inner)]
+
+
+def expand_to_brackets(rng, level, track):
+    kit, line = rng.choice(_lines_with(track, _inside_brackets))
+    o, c = rng.choice(_inside_brackets(line))
+    lines, row = _in_file(rng, kit, line, level, track)
+    # Not inside an inner pair such as json(): there, the inner pair is selected
+    col = rng.choice(_free_columns(line, o, c))
+    return _select_drill("expand_to_brackets", rng, kit, lines, row, col,
+                         "Select everything between %s and %s around the cursor." % (
+                             code(line[o]), code(line[c])), "select inside")
+
+
+def _plain_strings(line):
+    """Strings with no placeholders inside: in those, the string is the scope.
+
+    `%d`, `$host` or `{name}` inside a string are scopes of their own.
+    """
+    return [(s, e) for s, e in edits._string_spans(line)
+            if e - s > 4 and not any(c in line[s:e] for c in "%${}\\")]
+
+
+def expand_to_scope(rng, level, track):
+    kit, line = rng.choice(_lines_with(track, _plain_strings))
+    s, e = rng.choice(_plain_strings(line))
+    lines, row = _in_file(rng, kit, line, level, track)
+    # Away from the quotes: next to one, the quote itself is the innermost scope
+    return _select_drill("expand_to_scope", rng, kit, lines, row, rng.randint(s + 2, e - 2),
+                         "Select the whole string %s, quotes and all." % code(line[s:e]),
+                         "select the string")
+
+
+def _smart_spots(line):
+    """Cursor columns inside a word that sits inside brackets, outside strings."""
+    spots = []
+    for o, c in _inside_brackets(line):
+        for a, b in _tokens(line[o + 1:c]):
+            a, b = a + o + 1, b + o + 1
+            if b - a >= 2 and not edits._in_string(line, a):
+                spots.extend(range(a + 1, b))
+    return spots
+
+
+def expand_smart(rng, level, track):
+    """Expand until everything inside the brackets is selected.
+
+    How many presses that takes depends on the language (SQL stops at the list
+    item first, Python doesn't), so only the final selection is checked.
+    """
+    kit, line = rng.choice(_lines_with(track, _smart_spots))
+    lines, row = _in_file(rng, kit, line, level, track)
+    col = rng.choice(_smart_spots(line))
+    start = edits.Buffer(lines, row, col, syntax=kit.syntax)
+    expected = edits.expand_to_brackets(start)
+    drill = Drill("expand_smart", start, expected, [row],
+                  "Press it until everything inside the brackets is selected. Each press "
+                  "grows the selection a step.", "expand", 2, kit.file, kit.syntax)
+    drill.until = True
+    return drill
+
+
+def select_all(rng, level, track):
+    kit = rng.choice(kits(track, "pool"))
+    lines = _sample(rng, kit.pool, 3 + level, 5 + level)
+    row = rng.randint(0, len(lines) - 1)
+    return _select_drill("select_all", rng, kit, lines, row, rng.randint(0, len(lines[row])),
+                         "Select everything in %s." % code(kit.file), "select all")
+
+
+def goto_matching_bracket(rng, level, track):
+    blocks = [b for b in _for_track(BLOCKS + BRACKET_BLOCKS, track)
+              if any(l.rstrip().endswith(("{", "[", "(")) for l in b[3])]
+    if blocks and rng.random() < 0.7:
+        file, syntax, _, lines = rng.choice(blocks)
+        lines = list(lines)
+        row = [i for i, l in enumerate(lines) if l.rstrip().endswith(("{", "[", "("))][0]
+        col = len(lines[row].rstrip()) - 1
+        kit = Kit(file, syntax, ())
+    else:
+        kit, line = rng.choice(_lines_with(track, lambda l: any(
+            c < len(l) - 2 for o, c in _inside_brackets(l))))
+        o, c = rng.choice([p for p in _inside_brackets(line) if p[1] < len(line) - 2])
+        lines, row = _in_file(rng, kit, line, level, track)
+        col = o
+    return _select_drill("goto_matching_bracket", rng, kit, lines, row, col,
+                         "The cursor is just before an opening bracket. Jump to the one that "
+                         "closes it.", "jump to its partner")
+
+
+def line_start(rng, level, track):
+    if rng.random() < 0.5:
+        file, syntax, _, lines = rng.choice(_for_track(BLOCKS, track))
+        lines = list(lines)
+        row = rng.choice([i for i, l in enumerate(lines) if l.startswith("    ")])
+        kit = Kit(file, syntax, ())
+    else:
+        kit, line = rng.choice(_all_lines(track))
+        lines, row = _in_file(rng, kit, line, level, track)
+    indent = len(lines[row]) - len(lines[row].lstrip())
+    return _select_drill("line_start", rng, kit, lines, row,
+                         rng.randint(indent + 2, len(lines[row])),
+                         "Jump to where the text on the outlined line starts.", "to the start")
+
+
+def line_end(rng, level, track):
+    kit, line = rng.choice(_all_lines(track))
+    lines, row = _in_file(rng, kit, line, level, track)
+    return _select_drill("line_end", rng, kit, lines, row, rng.randint(0, len(line) - 2),
+                         "Jump to the end of the outlined line.", "to the end")
+
+
+# ----- chapter 5: multiple cursors ----------------------------------------------------
+
+# Code where a name comes up several times: (file, syntax, tracks, lines, name, new name)
+RENAMES = [
+    ("app.py", "python", ("python",),
+     ["for user in users:", "    send_welcome(user)", "    log.info(user.email)",
+      "    user.notified = True"], "user", "member"),
+    ("app.py", "python", ("python",),
+     ["total = 0", "for item in cart:", "    total += item.price", "print(total)"],
+     "total", "subtotal"),
+    ("app.py", "python", ("python",),
+     ["config = load_config()", "db = connect(config.database_url)", "if config.debug:",
+      "    print(config)"], "config", "settings"),
+    ("report.sql", "sql", ("python", "web"),
+     ["SELECT name, email FROM users", "WHERE users.active = 1", "ORDER BY users.name;"],
+     "users", "customers"),
+    ("app.js", "javascript", ("web",),
+     ["const total = cart.items.length;", "render(total);", "log('Items:', total);"],
+     "total", "count"),
+    ("app.js", "javascript", ("web",),
+     ["const user = await getUser(id);", "if (!user) return;", "greet(user.name);",
+      "track(user.id);"], "user", "account"),
+    ("styles.css", "css", ("web",),
+     ["color: #1f2328;", "border-color: #1f2328;", "outline: 1px solid #1f2328;"],
+     "1f2328", "0969da"),
+    ("deploy.sh", "bash", ("ops",),
+     ["HOST=web-1", "ssh $HOST uptime", "scp app.tar.gz $HOST:/srv/app/",
+      "ssh $HOST 'sudo systemctl restart app'"], "HOST", "TARGET"),
+    ("nginx.conf", "plain", ("ops",),
+     ["server_name example.com;", "return 301 https://example.com$request_uri;",
+      "ssl_certificate /etc/letsencrypt/live/example.com/fullchain.pem;"],
+     "example", "mysite"),
+    ("docker-compose.yml", "yaml", ("ops",),
+     ["services:", "  web:", "    image: app:latest", "    depends_on: [db]", "  db:",
+      "    image: postgres:16"], "db", "database"),
+]
+
+# A name to rename everywhere but one place: (…, which occurrence to leave)
+SKIPS = [
+    ("app.py", "python", ("python",),
+     ["user = current_user()", "log.info('user signed in')", "notify(user)"],
+     "user", "member", 1),
+    ("app.js", "javascript", ("web",),
+     ["let price = 10;", "// the price is in euros", "total += price;"], "price", "cost", 1),
+    ("deploy.sh", "bash", ("ops",),
+     ["PORT=8080", "# PORT is also set in the Dockerfile", "curl localhost:$PORT/health"],
+     "PORT", "APP_PORT", 1),
+    ("report.sql", "sql", ("python", "web", "ops"),
+     ["SELECT status FROM orders", "-- status is NULL for drafts", "WHERE status = 'paid';"],
+     "status", "state", 1),
+]
+
+# Lines to end the same way: (file, syntax, tracks, lines, what to type at each end)
+ENDINGS = [
+    ("styles.css", "css", ("web",),
+     ["color: #1f2328", "margin: 0 auto", "padding: 1rem 2rem", "line-height: 1.5"], ";"),
+    ("app.py", "python", ("python",),
+     ["'debug': False", "'port': 8000", "'workers': 4", "'log_level': 'info'"], ","),
+    ("app.js", "javascript", ("web",),
+     ["'apples'", "'bread'", "'milk'", "'eggs'"], ","),
+    ("crontab", "bash", ("ops",),
+     ["0 3 * * * /usr/local/bin/backup.sh", "*/5 * * * * /usr/local/bin/healthcheck.sh",
+      "15 4 * * * /usr/local/bin/renew-certs.sh"], " >> /var/log/cron.log 2>&1"),
+    ("report.sql", "sql", ("python", "ops"),
+     ["CREATE INDEX idx_users_email ON users (email)",
+      "CREATE INDEX idx_orders_user ON orders (user_id)",
+      "CREATE INDEX idx_orders_status ON orders (status)"], ";"),
+]
+
+# Lines to start the same way: (file, syntax, tracks, lines, what to type at each start)
+STARTS = [
+    ("TODO.md", "markdown", ("python", "web", "ops"),
+     ["Write the migration", "Update the docs", "Ask for a review", "Deploy to staging"],
+     "- [ ] "),
+    (".env", "bash", ("ops",),
+     ["DATABASE_URL=postgres://localhost:5432/app", "DEBUG=false", "PORT=8000",
+      "LOG_LEVEL=info"], "export "),
+    ("app.py", "python", ("python",),
+     ["print(response.status_code)", "print(response.headers)", "print(response.text)"],
+     "# "),
+    ("app.js", "javascript", ("web",),
+     ["console.log(user);", "console.log(cart);", "console.log(total);"], "// "),
+]
+
+
+def _rename_drill(skill, rng, track, task, steps_for, least=2):
+    choices = [r for r in _for_track(RENAMES, track)
+               if len(edits._occurrences(edits.Buffer(r[3]), r[4], True)) >= least] or \
+        [r for r in RENAMES if len(edits._occurrences(edits.Buffer(r[3]), r[4], True)) >= least]
+    file, syntax, _, lines, word, new = rng.choice(choices)
+    kit_syntax = SYNTAX[syntax]
+    start = edits.Buffer(list(lines), 0, 0, syntax=kit_syntax)
+    hits = edits._occurrences(start, word, True)
+    first = start.point(hits[0])
+    start.cursor(first[0], first[1] + rng.randint(0, len(word) - 1))
+    steps = steps_for(len(hits)) + [("type", new)]
+    expected = edits.run_steps(start, steps)
+    drill = Drill(skill, start, expected, [first[0]], task % (code(word), code(new), len(hits)),
+                  NOTES[skill], 1, file, kit_syntax)
+    drill.steps = steps
+    return drill
+
+
+def find_under_expand(rng, level, track):
+    return _rename_drill(
+        "find_under_expand", rng, track,
+        "Rename %s to %s everywhere here: press the shortcut until all %d are selected, then "
+        "type the new name.", lambda n: [("skill", "find_under_expand", n)])
+
+
+def quick_find_all(rng, level, track):
+    return _rename_drill(
+        "quick_find_all", rng, track,
+        "Rename %s to %s: select all %d at once, then type the new name.",
+        lambda n: [("skill", "quick_find_all", 1)])
+
+
+def soft_undo(rng, level, track):
+    return _rename_drill(
+        "soft_undo", rng, track,
+        "Rename only the first two %s to %s (there are %d): select three with next "
+        "occurrence, take the third back with soft undo, then type.",
+        lambda n: [("skill", "find_under_expand", 3), ("skill", "soft_undo", 1)], least=3)
+
+
+def quick_skip(rng, level, track):
+    file, syntax, _, lines, word, new, skip = rng.choice(_for_track(SKIPS, track))
+    kit_syntax = SYNTAX[syntax]
+    start = edits.Buffer(list(lines), 0, 0, syntax=kit_syntax)
+    hits = edits._occurrences(start, word, True)
+    first = start.point(hits[0])
+    start.cursor(first[0], first[1] + rng.randint(0, len(word) - 1))
+    steps = [("skill", "find_under_expand", skip + 1), ("skill", "quick_skip", 1)]
+    if len(hits) > skip + 2:
+        steps.append(("skill", "find_under_expand", len(hits) - skip - 2))
+    steps.append(("type", new))
+    expected = edits.run_steps(start, steps)
+    drill = Drill("quick_skip", start, expected, [first[0]],
+                  "Rename %s to %s, except the one on line %d: select with next occurrence, "
+                  "and when that one is selected, skip it. Then type." % (
+                      code(word), code(new), start.point(hits[skip])[0] + 1),
+                  NOTES["quick_skip"], 1, file, kit_syntax)
+    drill.steps = steps
+    return drill
+
+
+def split_into_lines(rng, level, track):
+    file, syntax, _, lines, ending = rng.choice(_for_track(ENDINGS, track))
+    kit_syntax = SYNTAX[syntax]
+    lines = rng.sample(lines, len(lines))
+    last = len(lines) - 1
+    start = edits.Buffer(lines, sels=[((0, 0), (last, len(lines[last])))], syntax=kit_syntax)
+    steps = [("skill", "split_into_lines", 1), ("key", "right"), ("type", ending)]
+    expected = edits.run_steps(start, steps)
+    drill = Drill("split_into_lines", start, expected, list(range(len(lines))),
+                  "Add %s at the end of every selected line: split the selection into lines, "
+                  "press the Right arrow, then type it." % code(ending),
+                  NOTES["split_into_lines"], 1, file, kit_syntax)
+    drill.steps = steps
+    return drill
+
+
+def _column_drill(skill, rng, track, down):
+    file, syntax, _, lines, prefix = rng.choice(_for_track(STARTS, track))
+    kit_syntax = SYNTAX[syntax]
+    lines = rng.sample(lines, len(lines))
+    row = 0 if down else len(lines) - 1
+    start = edits.Buffer(lines, row, 0, syntax=kit_syntax)
+    steps = [("skill", skill, len(lines) - 1), ("type", prefix)]
+    expected = edits.run_steps(start, steps)
+    where = "below" if down else "above"
+    drill = Drill(skill, start, expected, list(range(len(lines))),
+                  "Add %s at the start of every line: add a cursor on each line %s, then type "
+                  "it once." % (code(prefix.strip() or prefix), where),
+                  NOTES[skill], 1, file, kit_syntax)
+    drill.steps = steps
+    return drill
+
+
+def column_select_down(rng, level, track):
+    return _column_drill("column_select_down", rng, track, True)
+
+
+def column_select_up(rng, level, track):
+    return _column_drill("column_select_up", rng, track, False)
+
+
+# ----- chapter 6: find and replace -----------------------------------------------------
+
+def _find_snippet(rng, track, whole_only=False):
+    """A snippet with a name used several times, the cursor before the first use.
+
+    whole_only: every match of the name is a whole word with the same case, so
+    the Find panel, whole-word search and case all agree on what it finds.
+    """
+    options = []
+    for item in _for_track(RENAMES, track) + list(RENAMES):
+        file, syntax, _, lines, word, new = item
+        b = edits.Buffer(list(lines), syntax=SYNTAX[syntax])
+        if whole_only and len(edits._matches(b, word)) != len(edits._occurrences(b, word, True)):
+            continue
+        if len(edits._occurrences(b, word, True)) >= 2:
+            options.append(item)
+    return rng.choice(options[:len(_for_track(RENAMES, track))] or options)
+
+
+def _find_drill(skill, rng, track, task, steps, play, at_word=True, whole_only=True,
+                any_match=False):
+    file, syntax, _, lines, word, new = _find_snippet(rng, track, whole_only)
+    kit_syntax = SYNTAX[syntax]
+    start = edits.Buffer(list(lines), 0, 0, syntax=kit_syntax)
+    hits = edits._occurrences(start, word, True)
+    first = start.point(hits[0])
+    if at_word:
+        start.cursor(first[0], first[1] + rng.randint(1, len(word) - 1))
+    fill = lambda x: tuple(p.replace("{word}", word).replace("{new}", new)
+                           if isinstance(p, str) else p for p in x)
+    steps, play = [fill(x) for x in steps], [fill(x) for x in play]
+    expected = edits.run_steps(start, steps)
+    drill = Drill(skill, start, expected, [first[0]],
+                  task.replace("{word}", code(word)).replace("{new}", code(new)),
+                  NOTES[skill], 1, file, kit_syntax)
+    drill.steps, drill.play = steps, play
+    if any_match:
+        drill.any_match = word
+    return drill
+
+
+def find(rng, level, track):
+    return _find_drill(
+        "find", rng, track,
+        "Find {word}: open the Find panel, type it, press Return, then Escape.",
+        [("find", "{word}")],
+        [("skill", "find"), ("type", "{word}"), ("key", "enter"), ("key", "escape")],
+        at_word=False, any_match=True)
+
+
+def use_selection_for_find(rng, level, track):
+    return _find_drill(
+        "use_selection_for_find", rng, track,
+        "Search for the word at the cursor without typing it, then jump to where it's next "
+        "used with Find next.",
+        [("skill", "use_selection_for_find", 1), ("skill", "find_next", 1)],
+        [("skill", "use_selection_for_find"), ("skill", "find_next")])
+
+
+def find_next(rng, level, track):
+    return _find_drill(
+        "find_next", rng, track,
+        "Use the word at the cursor for searching, then jump to its next use twice: two "
+        "presses of Find next.",
+        [("skill", "use_selection_for_find", 1), ("skill", "find_next", 2)],
+        [("skill", "use_selection_for_find"), ("skill", "find_next"), ("skill", "find_next")])
+
+
+def find_prev(rng, level, track):
+    drill = _find_drill(
+        "find_prev", rng, track,
+        "Use the word at the cursor for searching, then jump back to where it was used "
+        "before: Find previous.",
+        [("skill", "use_selection_for_find", 1), ("skill", "find_prev", 1)],
+        [("skill", "use_selection_for_find"), ("skill", "find_prev")])
+    return drill
+
+
+def quick_find(rng, level, track):
+    return _find_drill(
+        "quick_find", rng, track,
+        "Jump straight to the next {word}, no panel needed.",
+        [("skill", "quick_find", 1)], [("skill", "quick_find")])
+
+
+def incremental_find(rng, level, track):
+    return _find_drill(
+        "incremental_find", rng, track,
+        "Find {word} as you type: open incremental find, type it, and press Return.",
+        [("find", "{word}")],
+        [("skill", "incremental_find"), ("type", "{word}"), ("key", "enter")],
+        at_word=False)
+
+
+def find_all(rng, level, track):
+    return _find_drill(
+        "find_all", rng, track,
+        "Change every {word} to {new}: open Find, type {word}, select every match with Find "
+        "all, then type {new}.",
+        [("find_all", "{word}"), ("type", "{new}")],
+        [("skill", "find"), ("type", "{word}"), ("skill", "find_all"), ("type", "{new}")],
+        at_word=False, whole_only=True)
+
+
+def replace_all(rng, level, track):
+    return _find_drill(
+        "replace_all", rng, track,
+        "Replace every {word} with {new}: open the Replace panel, type {word}, press Tab, type "
+        "{new}, then replace them all.",
+        [("replace_all", "{word}", "{new}")],
+        [("skill", "replace_panel"), ("type", "{word}"), ("key", "tab"), ("type", "{new}"),
+         ("skill", "replace_all"), ("key", "escape")],
+        at_word=False, whole_only=True)
+
+
+# ----- chapter 7: goto anything -----------------------------------------------------
+
+# A small project the tutor writes to disk, for jumping between files
+PROJECT = {
+    "app.py": "\n".join([
+        "import json", "import logging", "", "log = logging.getLogger(__name__)", "", "",
+        "def load_config(path):", "    with open(path) as f:", "        return json.load(f)",
+        "", "", "def fetch_users(db):", "    return db.query('SELECT * FROM users')", "", "",
+        "def build_report(users):", "    active = [u for u in users if u.is_active]",
+        "    return {'total': len(users), 'active': len(active)}", "", "",
+        "def send_report(report, to):", "    log.info('Sending the report to %s', to)",
+        "    mail(to, json.dumps(report))", ""]),
+    "main.py": "\n".join([
+        "from app import load_config, fetch_users, build_report, send_report", "",
+        "config = load_config('settings.json')", "users = fetch_users(config.db)",
+        "report = build_report(users)", "send_report(report, to=config.admin_email)", ""]),
+    "app.js": "\n".join([
+        "export async function loadUsers() {", "    const res = await fetch('/api/users');",
+        "    return res.json();", "}", "", "export function formatPrice(cents) {",
+        "    return (cents / 100).toFixed(2);", "}", "", "export function renderCart(cart) {",
+        "    const total = cart.items.reduce((sum, item) => sum + item.price, 0);",
+        "    return `Total: ${formatPrice(total)}`;", "}", ""]),
+    "index.js": "\n".join([
+        "import { loadUsers, renderCart } from './app.js';", "",
+        "const users = await loadUsers();", "document.body.textContent = renderCart(cart);",
+        ""]),
+    "deploy.sh": "\n".join([
+        "#!/usr/bin/env bash", "set -euo pipefail", "", "build() {", "    npm ci",
+        "    npm run build", "}", "", "restart() {", "    sudo systemctl restart app", "}", "",
+        "check_health() {", "    curl -fsS http://localhost:8080/health", "}", ""]),
+    "release.sh": "\n".join([
+        "#!/usr/bin/env bash", "source ./deploy.sh", "", "build", "restart", "check_health",
+        ""]),
+    "report.sql": "\n".join(["SELECT team, COUNT(*) AS members", "FROM users",
+                             "WHERE active = 1", "GROUP BY team;", ""]),
+    "requirements.txt": "\n".join(["flask==3.0.3", "requests==2.32.3", "gunicorn==22.0.0", ""]),
+    "Dockerfile": "\n".join(["FROM python:3.12-slim", "WORKDIR /app", "COPY . .",
+                             "CMD [\"gunicorn\", \"app:app\"]", ""]),
+    "README.md": "\n".join(["# Reports", "", "Builds the weekly user report and emails it.",
+                            ""]),
+    "styles.css": "\n".join(["body {", "    margin: 0 auto;", "    max-width: 72ch;", "}", ""]),
+    "ci.yml": "\n".join(["name: CI", "on: [push]", ""]),
+}
+PROJECT_SYNTAX = {"py": "python", "js": "javascript", "sh": "bash", "sql": "sql",
+                  "md": "markdown", "css": "css", "yml": "yaml"}
+
+# Per track: (file the symbols are in, the file that uses them, the symbols)
+PROJECT_CODE = {
+    "python": ("app.py", "main.py", ["load_config", "fetch_users", "build_report",
+                                     "send_report"]),
+    "web": ("app.js", "index.js", ["loadUsers", "formatPrice", "renderCart"]),
+    "ops": ("deploy.sh", "release.sh", ["build", "restart", "check_health"]),
+}
+FILES_BY_TRACK = {
+    "python": ["app.py", "main.py", "report.sql", "requirements.txt", "README.md"],
+    "web": ["app.js", "index.js", "styles.css", "ci.yml", "README.md"],
+    "ops": ["deploy.sh", "release.sh", "Dockerfile", "ci.yml", "report.sql"],
+}
+
+
+def _syntax_for(name):
+    ext = name.rsplit(".", 1)[-1] if "." in name else ""
+    return SYNTAX[PROJECT_SYNTAX.get(ext, "plain")]
+
+
+def _code_for(track, rng):
+    return PROJECT_CODE[track] if track in PROJECT_CODE else PROJECT_CODE[rng.choice(
+        sorted(PROJECT_CODE))]
+
+
+def _def_row(text, symbol):
+    """The row a function is defined on."""
+    for i, line in enumerate(text.split("\n")):
+        stripped = line.strip()
+        if stripped.startswith(("def %s(" % symbol, "export function %s(" % symbol,
+                                "export async function %s(" % symbol, "%s() {" % symbol)):
+            return i
+    raise KeyError(symbol)
+
+
+def _practice(name, rng, row=0, col=0):
+    text = PROJECT[name]
+    return edits.Buffer.from_text(text, row, col, syntax=_syntax_for(name))
+
+
+def _goto(skill, start, name, task, play, target, marks=()):
+    drill = Drill(skill, start, start.copy(), list(marks), task, NOTES[skill], 1, name,
+                  _syntax_for(name))
+    drill.play, drill.target = play, target
+    drill.steps = [("skill", skill, 1)]
+    return drill
+
+
+def goto_anything(rng, level, track):
+    files = FILES_BY_TRACK.get(track) or sorted(PROJECT)
+    here, there = rng.sample(files, 2)
+    stem = there.split(".")[0][:4].lower()
+    return _goto("goto_anything", _practice(here, rng), here,
+                 "Open %s with Goto Anything: type a few letters of its name, such as %s, and "
+                 "press Return." % (code(there), code(stem)),
+                 [("skill", "goto_anything"), ("type", stem), ("key", "enter")], (there, None))
+
+
+def goto_symbol(rng, level, track):
+    defs, _, symbols = _code_for(track, rng)
+    symbol = rng.choice(symbols[1:])
+    row = _def_row(PROJECT[defs], symbol)
+    return _goto("goto_symbol", _practice(defs, rng), defs,
+                 "Jump to the function %s in this file: open Goto Symbol, type part of its "
+                 "name, and press Return." % code(symbol),
+                 [("skill", "goto_symbol"), ("type", symbol[:5]), ("key", "enter")],
+                 (None, row))
+
+
+def goto_line(rng, level, track):
+    name = max(PROJECT, key=lambda n: PROJECT[n].count("\n"))
+    rows = PROJECT[name].count("\n")
+    row = rng.randint(rows // 2, rows - 1)
+    return _goto("goto_line", _practice(name, rng), name,
+                 "Go to line %d: open Goto Line, type the number, and press Return." % (row + 1),
+                 [("skill", "goto_line"), ("type", str(row + 1)), ("key", "enter")],
+                 (None, row))
+
+
+def jump_back(rng, level, track):
+    name = max(PROJECT, key=lambda n: PROJECT[n].count("\n"))
+    rows = PROJECT[name].count("\n")
+    here, there = rng.randint(1, 4), rng.randint(rows - 6, rows - 1)
+    start = _practice(name, rng, here, 0)
+    return _goto("jump_back", start, name,
+                 "Go to line %d with Goto Line, then jump back to where you were with one "
+                 "press." % (there + 1),
+                 [("skill", "goto_line"), ("type", str(there + 1)), ("key", "enter"),
+                  ("skill", "jump_back")], (None, here), marks=[here])
+
+
+def jump_forward(rng, level, track):
+    name = max(PROJECT, key=lambda n: PROJECT[n].count("\n"))
+    rows = PROJECT[name].count("\n")
+    here, there = rng.randint(1, 4), rng.randint(rows - 6, rows - 1)
+    start = _practice(name, rng, here, 0)
+    return _goto("jump_forward", start, name,
+                 "Go to line %d, jump back, then jump forward to line %d again." % (
+                     there + 1, there + 1),
+                 [("skill", "goto_line"), ("type", str(there + 1)), ("key", "enter"),
+                  ("skill", "jump_back"), ("skill", "jump_forward")], (None, there))
+
+
+def goto_symbol_in_project(rng, level, track):
+    defs, uses, symbols = _code_for(track, rng)
+    symbol = rng.choice(symbols)
+    return _goto("goto_symbol_in_project", _practice(uses, rng), uses,
+                 "%s is defined in another file. Find it with Goto Symbol in Project: type part "
+                 "of the name and press Return." % code(symbol),
+                 [("skill", "goto_symbol_in_project"), ("type", symbol[:6]), ("key", "enter")],
+                 (defs, _def_row(PROJECT[defs], symbol)))
+
+
+def goto_definition(rng, level, track):
+    defs, uses, symbols = _code_for(track, rng)
+    start = _practice(uses, rng)
+    calls = [(i, line.index(sym), sym) for i, line in enumerate(start.lines) for sym in symbols
+             if sym + "(" in line and not line.startswith(("from", "import"))] or \
+        [(i, line.index(sym), sym) for i, line in enumerate(start.lines) for sym in symbols
+         if line.strip() == sym]
+    row, col, symbol = rng.choice(calls)
+    start.cursor(row, col + 1)
+    return _goto("goto_definition", start, uses,
+                 "The cursor is on %s. Jump to where it's defined." % code(symbol),
+                 [("skill", "goto_definition")], (defs, _def_row(PROJECT[defs], symbol)),
+                 marks=[row])
+
+
+def goto_reference(rng, level, track):
+    defs, uses, symbols = _code_for(track, rng)
+    start = _practice(defs, rng)
+    used = [sym for sym in symbols if sym in PROJECT[uses]]
+    symbol = rng.choice(used)
+    row = _def_row(PROJECT[defs], symbol)
+    start.cursor(row, start.lines[row].index(symbol) + 1)
+    use_row = next(i for i, line in enumerate(PROJECT[uses].split("\n"))
+                   if symbol in line and not line.startswith(("from", "import")))
+    return _goto("goto_reference", start, defs,
+                 "The cursor is on the definition of %s. Jump to where it's used." % code(symbol),
+                 [("skill", "goto_reference")], (uses, use_row), marks=[row])
+
+
+# ----- chapter 8: panes and tabs ------------------------------------------------------
+
+def _tabs(rng, track, n):
+    files = FILES_BY_TRACK.get(track) or sorted(PROJECT)
+    return rng.sample(files, n)
+
+
+def _window_drill(skill, rng, task, play, target, stage, name="Practice"):
+    start = edits.Buffer([""])
+    drill = Drill(skill, start, start.copy(), [], task, NOTES[skill], 1, name, PLAIN)
+    drill.play, drill.target, drill.stage = play, target, stage
+    return drill
+
+
+def next_tab(rng, level, track):
+    tabs = _tabs(rng, track, 3)
+    return _window_drill("next_tab", rng,
+                         "Switch to the %s tab, the next one along, with Next tab." % code(tabs[1]),
+                         [("skill", "next_tab")], {"active": tabs[1]},
+                         {"tabs": tabs, "active": tabs[0]})
+
+
+def prev_tab(rng, level, track):
+    tabs = _tabs(rng, track, 3)
+    return _window_drill("prev_tab", rng,
+                         "Switch to the %s tab, the one before this, with Previous tab." % (
+                             code(tabs[0])),
+                         [("skill", "prev_tab")], {"active": tabs[0]},
+                         {"tabs": tabs, "active": tabs[1]})
+
+
+def close_tab(rng, level, track):
+    tabs = _tabs(rng, track, 3)
+    return _window_drill("close_tab", rng,
+                         "Close the %s tab: it's the one in front." % code(tabs[1]),
+                         [("skill", "close_tab")], {"open:" + tabs[1]: False},
+                         {"tabs": tabs, "active": tabs[1]})
+
+
+def reopen_closed_tab(rng, level, track):
+    tabs = _tabs(rng, track, 3)
+    return _window_drill("reopen_closed_tab", rng,
+                         "Close the %s tab, then bring it straight back with Reopen closed tab." % (
+                             code(tabs[1])),
+                         [("skill", "close_tab"), ("skill", "reopen_closed_tab")],
+                         {"active": tabs[1], "reopened": True},
+                         {"tabs": tabs, "active": tabs[1]})
+
+
+def new_file(rng, level, track):
+    tabs = _tabs(rng, track, 2)
+    return _window_drill("new_file", rng, "Open a new, empty file.",
+                         [("skill", "new_file")], {"untitled": True},
+                         {"tabs": tabs, "active": tabs[0]})
+
+
+def layout_two_columns(rng, level, track):
+    return _window_drill("layout_two_columns", rng,
+                         "Arrange the window in two columns.",
+                         [("skill", "layout_two_columns")], {"groups": 2},
+                         {"tabs": _tabs(rng, track, 2), "groups": 3})
+
+
+def layout_single(rng, level, track):
+    return _window_drill("layout_single", rng,
+                         "Put everything back into a single column. The coach comes back by "
+                         "itself afterwards.",
+                         [("skill", "layout_single")], {"groups": 1},
+                         {"tabs": _tabs(rng, track, 2), "groups": 3})
+
+
+def focus_group_2(rng, level, track):
+    tabs = _tabs(rng, track, 2)
+    return _window_drill("focus_group_2", rng,
+                         "Move the keyboard to the second column, where %s is." % code(tabs[1]),
+                         [("skill", "focus_group_2")], {"group": 1},
+                         {"tabs": tabs, "groups": 3, "split": True, "active": tabs[0]})
+
+
+def focus_group_1(rng, level, track):
+    tabs = _tabs(rng, track, 2)
+    return _window_drill("focus_group_1", rng,
+                         "Move the keyboard back to the first column, where %s is." % (
+                             code(tabs[0])),
+                         [("skill", "focus_group_1")], {"group": 0},
+                         {"tabs": tabs, "groups": 3, "split": True, "active": tabs[1]})
+
+
+def move_to_group_2(rng, level, track):
+    tabs = _tabs(rng, track, 3)
+    return _window_drill("move_to_group_2", rng,
+                         "Move the %s tab into the second column, next to the others." % (
+                             code(tabs[0])),
+                         [("skill", "move_to_group_2")], {"group_of:" + tabs[0]: 1},
+                         {"tabs": tabs, "groups": 3, "split": True, "active": tabs[0]})
+
+
+def move_to_group_1(rng, level, track):
+    tabs = _tabs(rng, track, 3)
+    return _window_drill("move_to_group_1", rng,
+                         "Move the %s tab back into the first column." % code(tabs[-1]),
+                         [("skill", "move_to_group_1")], {"group_of:" + tabs[-1]: 0},
+                         {"tabs": tabs, "groups": 3, "split": True, "active": tabs[-1]})
+
+
+def toggle_side_bar(rng, level, track):
+    return _window_drill("toggle_side_bar", rng,
+                         "Show the side bar, with the practice project's files in it.",
+                         [("skill", "toggle_side_bar")], {"sidebar": True},
+                         {"tabs": _tabs(rng, track, 2)})
+
+
+def add_tab_right(rng, level, track):
+    tabs = _tabs(rng, track, 3)
+    return _window_drill("add_tab_right", rng,
+                         "Select the tab to the right as well, so that two tabs are selected.",
+                         [("skill", "add_tab_right")], {"selected": 2},
+                         {"tabs": tabs, "active": tabs[0]})
+
+
+def unselect_other_tabs(rng, level, track):
+    tabs = _tabs(rng, track, 3)
+    return _window_drill("unselect_other_tabs", rng,
+                         "Select the tab to the right too, then go back to just one tab "
+                         "selected.",
+                         [("skill", "add_tab_right"), ("skill", "unselect_other_tabs")],
+                         {"selected": 1, "multi_selected": True},
+                         {"tabs": tabs, "active": tabs[0]})
+
+
+# ----- chapter 9: folding and changes -------------------------------------------------
+
+def _blocks_file(rng, track):
+    """A file with several indented blocks: (name, lines, [(header row, last row)])."""
+    defs, _, _ = _code_for(track, rng)
+    lines = PROJECT[defs].split("\n")[:-1]
+    blocks, i = [], 0
+    while i < len(lines):
+        if lines[i] and not lines[i].startswith(" ") and i + 1 < len(lines) and \
+                lines[i + 1].startswith("    "):
+            j = i + 1
+            while j + 1 < len(lines) and lines[j + 1].startswith("    "):
+                j += 1
+            blocks.append((i, j))
+            i = j
+        i += 1
+    return defs, lines, blocks
+
+
+def _fold_drill(skill, rng, track, task, play, target, stage=None, row=None):
+    name, lines, blocks = _blocks_file(rng, track)
+    block = rng.choice(blocks)
+    r = block[0] if row is None else row(block)
+    start = edits.Buffer(lines, r, len(lines[r]), syntax=_syntax_for(name))
+    drill = Drill(skill, start, start.copy(), [block[0]], task, NOTES[skill], 1, name,
+                  _syntax_for(name))
+    drill.play, drill.target = play, target
+    drill.stage = dict(stage or {}, blocks=blocks, block=block)
+    return drill
+
+
+def fold(rng, level, track):
+    return _fold_drill("fold", rng, track,
+                       "Fold the outlined function: the cursor is on its first line.",
+                       [("skill", "fold")], {"folds": 1})
+
+
+def unfold(rng, level, track):
+    return _fold_drill("unfold", rng, track,
+                       "The outlined function is folded. Unfold it: the cursor is on it.",
+                       [("skill", "unfold")], {"folds": 0}, {"fold": "block"})
+
+
+def fold_all(rng, level, track):
+    name, lines, blocks = _blocks_file(rng, track)
+    drill = _fold_drill("fold_all", rng, track,
+                        "Fold every function in the file at once, to see just their names.",
+                        [("skill", "fold_all")], None)
+    drill.target = {"min_folds": len(drill.stage["blocks"])}
+    return drill
+
+
+def unfold_all(rng, level, track):
+    return _fold_drill("unfold_all", rng, track,
+                       "Every function is folded. Unfold them all at once.",
+                       [("skill", "unfold_all")], {"folds": 0}, {"fold": "all"})
+
+
+# Changes: a file with edits made since it was saved, so the editor marks them
+def _changed(rng, track):
+    """(name, saved lines, current lines, changed rows)."""
+    defs, _, _ = _code_for(track, rng)
+    saved = PROJECT[defs].split("\n")[:-1]
+    current = list(saved)
+    body = [i for i, l in enumerate(saved) if l.startswith("    ")]
+    rows = sorted(rng.sample(body, 3))
+    for r in rows:
+        current[r] = current[r] + "  # changed" if not defs.endswith(".js") else \
+            current[r] + "  // changed"
+    return defs, saved, current, rows
+
+
+def _change_drill(skill, rng, track, task, play, pick):
+    name, saved, current, rows = _changed(rng, track)
+    here, there = pick(rows)
+    start = edits.Buffer(current, here, 0, syntax=_syntax_for(name))
+    drill = Drill(skill, start, start.copy(), list(rows), task, NOTES[skill], 1, name,
+                  _syntax_for(name))
+    drill.play, drill.target = play, (None, there)
+    drill.stage = {"reference": "\n".join(saved) + "\n"}
+    return drill
+
+
+def next_modification(rng, level, track):
+    return _change_drill("next_modification", rng, track,
+                         "The outlined lines changed since the file was saved. Jump to the "
+                         "next change.", [("skill", "next_modification")],
+                         lambda rows: (0, rows[0]))
+
+
+def prev_modification(rng, level, track):
+    return _change_drill("prev_modification", rng, track,
+                         "Jump back to the previous change.", [("skill", "prev_modification")],
+                         lambda rows: (len(rows) and rows[-1] + 1, rows[-1]))
+
+
+def toggle_inline_diff(rng, level, track):
+    drill = _change_drill("toggle_inline_diff", rng, track,
+                          "The cursor is on a changed line. Show what it was before, right in "
+                          "the file.", [("skill", "toggle_inline_diff")],
+                          lambda rows: (rows[0], rows[0]))
+    drill.target = {"inline_diff": True}
+    return drill
+
+
+def revert_hunk(rng, level, track):
+    name, saved, current, rows = _changed(rng, track)
+    start = edits.Buffer(current, rows[0], 2, syntax=_syntax_for(name))
+    expected_lines = list(current)
+    expected_lines[rows[0]] = saved[rows[0]]
+    drill = Drill("revert_hunk", start, edits.Buffer(expected_lines), [rows[0]],
+                  "The cursor is on a change you don't want. Revert just that change.",
+                  NOTES["revert_hunk"], 1, name, _syntax_for(name))
+    drill.play = [("skill", "revert_hunk")]
+    drill.stage = {"reference": "\n".join(saved) + "\n"}
+    return drill
+
+
+# ----- chapter 10: power tools ----------------------------------------------------------
+
+def command_palette(rng, level, track):
+    kit = rng.choice([k for k in kits(track, "pool") if k.file in SORTABLE] or
+                     [k for k in KITS if k.file in SORTABLE])
+    while True:
+        lines = _sample(rng, kit.pool, 4, 6)
+        if sum(a != b for a, b in zip(lines, sorted(lines, key=str.lower))) >= 3:
+            break
+    start = edits.Buffer(lines, 0, 0, syntax=kit.syntax)
+    drill = Drill("command_palette", start, edits.sort_lines(start), list(range(len(lines))),
+                  "Sort this file with the command palette: open it, type %s and press Return."
+                  % code("sort lines"), NOTES["command_palette"], 1, kit.file, kit.syntax)
+    drill.play = [("skill", "command_palette"), ("type", "sort lines"), ("key", "enter")]
+    return drill
+
+
+def console(rng, level, track):
+    return _window_drill("console", rng,
+                         "Open the console, where Sublime Text and its packages log messages.",
+                         [("skill", "console")], {"panel": "console"}, {"tabs": []})
+
+
+def toggle_spell_check(rng, level, track):
+    # Prose, where spell checking helps: README lines and long comments
+    file, syntax, _, line = rng.choice(_for_track(LONG, track))
+    start = edits.Buffer([line], 0, 0, syntax=SYNTAX[syntax])
+    drill = Drill("toggle_spell_check", start, start.copy(), [], "Turn spell checking on for "
+                  "this file.", NOTES["toggle_spell_check"], 1, file, SYNTAX[syntax])
+    drill.play, drill.target = [("skill", "toggle_spell_check")], {"spell_check": True}
+    return drill
+
+
+def auto_complete(rng, level, track):
+    defs, uses, symbols = _code_for(track, rng)
+    symbol = rng.choice([s for s in symbols if len(s) >= 6])
+    lines = PROJECT[defs].split("\n")[:-1]
+    typed = symbol[:3]
+    lines.append(typed)
+    start = edits.Buffer(lines, len(lines) - 1, len(typed), syntax=_syntax_for(defs))
+    expected = list(lines)
+    expected[-1] = symbol
+    drill = Drill("auto_complete", start, edits.Buffer(expected), [len(lines) - 1],
+                  "Finish typing %s: show the completions, pick it and press Return." % (
+                      code(symbol)), NOTES["auto_complete"], 1, defs, _syntax_for(defs))
+    drill.play = [("skill", "auto_complete"), ("type", symbol[3:6]), ("key", "enter")]
+    return drill
+
+
+def paste_from_history(rng, level, track):
+    kit = rng.choice([k for k in kits(track, "pool") if len(k.pool) >= 6] or
+                     [k for k in KITS if len(k.pool) >= 6])
+    lines = _sample(rng, kit.pool, 3, 4)
+    older, newer = rng.sample([l for l in kit.pool if l not in lines], 2)
+    lines.append("")
+    start = edits.Buffer(lines, len(lines) - 1, 0, syntax=kit.syntax)
+    expected = list(lines)
+    expected[-1] = older
+    drill = Drill("paste_from_history", start, edits.Buffer(expected), [len(lines) - 1],
+                  "You copied %s, then %s. Paste the first one: open the paste history, pick "
+                  "it and press Return." % (code(older), code(newer)),
+                  NOTES["paste_from_history"], 1, kit.file, kit.syntax)
+    drill.play = [("skill", "paste_from_history"), ("key", "down"), ("key", "enter")]
+    drill.stage = {"copied": [older, newer]}
+    return drill
+
+
+def find_in_files(rng, level, track):
+    defs, uses, symbols = _code_for(track, rng)
+    symbol = rng.choice([s for s in symbols if s in PROJECT[uses]])
+    drill = _window_drill("find_in_files", rng,
+                          "Find every file that mentions %s: open Find in Files, type it, and "
+                          "press Return." % code(symbol),
+                          [("skill", "find_in_files"), ("type", symbol), ("key", "enter")],
+                          {"find_results": True}, {"tabs": []})
+    return drill
+
+
+def _result_drill(skill, rng, track, task, keys, file_of):
+    defs, uses, symbols = _code_for(track, rng)
+    symbol = rng.choice([s for s in symbols if s in PROJECT[uses]])
+    drill = _window_drill(skill, rng, task % code(symbol),
+                          [("skill", "find_in_files"), ("type", symbol), ("key", "enter")] + keys,
+                          {"active": file_of(defs, uses)}, {"tabs": []})
+    return drill
+
+
+def next_result(rng, level, track):
+    return _result_drill("next_result", rng, track,
+                         "Search the project for %s with Find in Files, then open the first "
+                         "result with Next result.", [("skill", "next_result")],
+                         lambda defs, uses: sorted([defs, uses])[0])
+
+
+def prev_result(rng, level, track):
+    return _result_drill("prev_result", rng, track,
+                         "Search the project for %s, then go to the last result with Previous "
+                         "result.", [("skill", "prev_result")],
+                         lambda defs, uses: sorted([defs, uses])[-1])
+
+
 GENERATORS = {
     "add_line_after": add_line_after,
     "add_line_before": add_line_before,
@@ -859,6 +1944,67 @@ GENERATORS = {
     "sort_lines": sort_lines,
     "wrap_lines": wrap_lines,
     "close_tag": close_tag,
+    "expand_to_line": expand_to_line,
+    "expand_to_brackets": expand_to_brackets,
+    "expand_to_scope": expand_to_scope,
+    "expand_smart": expand_smart,
+    "select_all": select_all,
+    "goto_matching_bracket": goto_matching_bracket,
+    "line_start": line_start,
+    "line_end": line_end,
+    "find_under_expand": find_under_expand,
+    "quick_skip": quick_skip,
+    "quick_find_all": quick_find_all,
+    "split_into_lines": split_into_lines,
+    "column_select_down": column_select_down,
+    "column_select_up": column_select_up,
+    "soft_undo": soft_undo,
+    "find": find,
+    "use_selection_for_find": use_selection_for_find,
+    "find_next": find_next,
+    "find_prev": find_prev,
+    "quick_find": quick_find,
+    "incremental_find": incremental_find,
+    "find_all": find_all,
+    "replace_all": replace_all,
+    "goto_anything": goto_anything,
+    "goto_symbol": goto_symbol,
+    "goto_line": goto_line,
+    "jump_back": jump_back,
+    "jump_forward": jump_forward,
+    "goto_symbol_in_project": goto_symbol_in_project,
+    "goto_definition": goto_definition,
+    "goto_reference": goto_reference,
+    "next_tab": next_tab,
+    "prev_tab": prev_tab,
+    "close_tab": close_tab,
+    "reopen_closed_tab": reopen_closed_tab,
+    "new_file": new_file,
+    "layout_two_columns": layout_two_columns,
+    "layout_single": layout_single,
+    "focus_group_1": focus_group_1,
+    "focus_group_2": focus_group_2,
+    "move_to_group_1": move_to_group_1,
+    "move_to_group_2": move_to_group_2,
+    "toggle_side_bar": toggle_side_bar,
+    "add_tab_right": add_tab_right,
+    "unselect_other_tabs": unselect_other_tabs,
+    "fold": fold,
+    "unfold": unfold,
+    "fold_all": fold_all,
+    "unfold_all": unfold_all,
+    "next_modification": next_modification,
+    "prev_modification": prev_modification,
+    "toggle_inline_diff": toggle_inline_diff,
+    "revert_hunk": revert_hunk,
+    "command_palette": command_palette,
+    "console": console,
+    "toggle_spell_check": toggle_spell_check,
+    "auto_complete": auto_complete,
+    "paste_from_history": paste_from_history,
+    "find_in_files": find_in_files,
+    "next_result": next_result,
+    "prev_result": prev_result,
 }
 
 
@@ -868,6 +2014,11 @@ def _ambiguous(drill):
     Then the coach couldn't tell which one was used, so such exercises are
     never given.
     """
+    if drill.target or drill.kind == "type" or len(drill.steps) > 1 or \
+            drill.steps[0][0] != "skill":
+        # A script (several shortcuts, typing, a panel) is judged by all of it,
+        # including that its own shortcut ran
+        return False
     mine = edits.OPERATIONS.get(drill.skill)
     for name, op in edits.OPERATIONS.items():
         if op is not mine and drill.solved_by(edits.apply(name, drill.start, drill.times)):

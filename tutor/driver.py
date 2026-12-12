@@ -12,7 +12,7 @@ import traceback
 
 import sublime
 
-from . import edits, render, store
+from . import drills, edits, render, store
 from .flow import Coach
 from .keys import Shortcuts
 
@@ -22,7 +22,11 @@ TABLE_RESOURCE = "Packages/%s/source/shortcuts.json" % PACKAGE
 MARKS = "sublime_tutor_marks"
 PRESS_WINDOW = 1.0   # seconds between a key press and its command
 KEYBOARD_CHECK_MS = 250
-EXERCISE_DEFAULTS = {"rulers": [], "wrap_width": 0}
+# Input fields of overlays, and the command that opened them
+OVERLAY_INPUTS = {"command_palette:input": "command_palette", "goto_anything:input": "goto"}
+# The tutor window: the practice file on the left, the coach on the right
+LAYOUT = {"cols": [0.0, 0.58, 1.0], "rows": [0.0, 1.0], "cells": [[0, 0, 1, 1], [1, 0, 2, 1]]}
+EXERCISE_DEFAULTS = {"rulers": [], "wrap_width": 0, "spell_check": False, "mini_diff": False}
 
 PLAIN = "Packages/Text/Plain text.tmLanguage"
 
@@ -34,6 +38,29 @@ def available_syntaxes():
     if not _SYNTAXES:
         _SYNTAXES.append({s.path for s in sublime.list_syntaxes()})
     return _SYNTAXES[0]
+
+
+def project_path():
+    """The small practice project the Goto chapter jumps around in."""
+    return os.path.join(sublime.cache_path(), "Sublime Tutor", "project")
+
+
+def write_project():
+    folder = project_path()
+    try:
+        os.makedirs(folder, exist_ok=True)
+        for name, text in drills.PROJECT.items():
+            path = os.path.join(folder, name)
+            current = None
+            if os.path.exists(path):
+                with open(path, encoding="utf-8") as handle:
+                    current = handle.read()
+            if current != text:
+                with open(path, "w", encoding="utf-8") as handle:
+                    handle.write(text)
+    except OSError as error:
+        print("Sublime Tutor: could not write the practice project: %s" % error)
+    return folder
 
 
 def progress_path():
@@ -94,9 +121,19 @@ class Session:
         self.check_pending = False
         self.token = 0
         self.errors = []
+        self.staged = False
+        # The window's current session. After a plugin reload the old session's
+        # timers still run, from the old code: they see they're no longer the
+        # owner and stop, instead of drawing their old screen over the new one
+        self.owner = "%d.%f" % (id(self), time.time())
+        window.settings().set("sublime_tutor_owner", self.owner)
         # A plugin reload leaves the old session's message behind
         practice.erase_phantoms("sublime_tutor_message")
         self.phantoms = sublime.PhantomSet(practice, "sublime_tutor_message")
+        self.project = write_project()
+        if not window.project_data():
+            window.set_project_data({"folders": [{"path": self.project,
+                                                  "name": "Practice project"}]})
         self.coach = Coach(load_progress(), Shortcuts(shortcut_table(), sublime.platform()),
                            today())
         self.flush()
@@ -132,6 +169,7 @@ class Session:
 
     def _effect_load(self, effect):
         self.last_load = effect
+        self._unstage()
         view = self.practice
         buffer = effect["buffer"]
         self.loading = True
@@ -159,6 +197,8 @@ class Session:
         self.loading = False
         if effect["editable"]:
             self.window.focus_view(view)
+        if effect.get("stage"):
+            self._stage(effect["stage"])
 
     def _file(self, name, syntax):
         """Name the practice tab after the exercise's file, with its colours."""
@@ -172,6 +212,80 @@ class Session:
 
     def _effect_mark(self, effect):
         self._marks(effect["rows"], effect["note"], good=effect["good"])
+        if effect["good"]:
+            # Done: close a Find panel or overlay, and any project file a Goto
+            # opened, so the keys go to the practice file again
+            if self.window.active_panel():
+                self.window.run_command("hide_panel")
+            self.window.run_command("hide_overlay")
+            self._unstage()
+            self.window.focus_view(self.practice)
+
+    # ----- window exercises: a stage of tabs and columns, and putting it back
+
+    def _stage(self, stage):
+        """Set the window up for a Panes and tabs exercise."""
+        window = self.window
+        self.closed, self.most_selected = set(), 1
+        if stage.get("groups") == 3:
+            window.set_layout({"cols": [0.0, 0.29, 0.58, 1.0], "rows": [0.0, 1.0],
+                               "cells": [[0, 0, 1, 1], [1, 0, 2, 1], [2, 0, 3, 1]]})
+            window.set_sheet_index(self.sheet, 2, 0)
+        practice = self.practice
+        blocks = stage.get("blocks") or []
+        folds = blocks if stage.get("fold") == "all" else \
+            [stage["block"]] if stage.get("fold") == "block" else []
+        for first, last in folds:
+            start = practice.line(practice.text_point(first, 0)).b
+            end = practice.line(practice.text_point(last, 0)).b
+            practice.fold(sublime.Region(start, end))
+        if stage.get("reference"):
+            # A saved version to compare with, so Sublime Text marks the changes
+            practice.settings().set("mini_diff", True)
+            practice.set_reference_document(stage["reference"])
+        if stage.get("copied"):
+            try:
+                from Default.paste_from_history import g_clipboard_history
+                for text in stage["copied"]:
+                    g_clipboard_history.push_text(text)
+            except ImportError:
+                pass
+        tabs = stage.get("tabs") or []
+        for i, name in enumerate(tabs):
+            group = 1 if stage.get("split") and i > 0 else 0
+            view = window.open_file(os.path.join(self.project, name))
+            window.set_view_index(view, group, len(window.views_in_group(group)))
+        active = stage.get("active")
+        for view in window.views():
+            if active and os.path.basename(view.file_name() or "") == active:
+                window.focus_view(view)
+        self.staged = True
+
+    def _unstage(self):
+        """Put the window back: two columns, the coach on the right, no extra tabs."""
+        if not getattr(self, "staged", False):
+            return
+        window = self.window
+        self.practice.unfold(sublime.Region(0, self.practice.size()))
+        if window.active_panel():
+            window.run_command("hide_panel")
+        for view in window.views():
+            name = view.file_name() or ""
+            if name.startswith(self.project) or (not name and view != self.practice):
+                view.set_scratch(True)
+                view.close()
+        if window.num_groups() != 2 or window.get_sheet_index(self.sheet)[0] != 1:
+            window.set_layout(LAYOUT)
+            window.set_view_index(self.practice, 0, 0)
+            window.set_sheet_index(self.sheet, 1, 0)
+        if window.is_sidebar_visible():
+            window.set_sidebar_visible(False)
+        window.focus_view(self.practice)
+        self.staged = False
+
+    def view_closed(self, view):
+        if getattr(self, "staged", False):
+            self.closed.add(os.path.basename(view.file_name() or view.name()))
 
     def _effect_later(self, effect):
         token = self.token
@@ -220,8 +334,10 @@ class Session:
         self.coach.action(name, arg)
         self.flush()
         # Back to the practice file after a click in the coach: exercises,
-        # and keys like Enter and 1 to 4, all happen there
-        self.window.focus_view(self.practice)
+        # and keys like Enter and 1 to 4, all happen there. A window exercise
+        # has put its own tab in front: leave it there
+        if not getattr(self, "staged", False):
+            self.window.focus_view(self.practice)
 
     def restore(self):
         """Bring back a practice file or coach that was closed."""
@@ -248,18 +364,37 @@ class Session:
         doesn't report that focus moved either, so this checks four times a
         second, while the tutor window is open, and hands the keyboard back.
         """
-        if not self.window.is_valid():
+        if not self.current():
             return
         self.restore()
         sheet = self.window.active_sheet()
         if sheet and self.sheet and sheet.id() == self.sheet.id():
             self.window.focus_view(self.practice)
+        drill = getattr(self.coach, "drill", None)
+        if drill is not None and drill.target and self.phase == "doing":
+            # Goto exercises end in another file, which reports no edits here
+            self.schedule_check()
         sublime.set_timeout(self.keep_keyboard, KEYBOARD_CHECK_MS)
+
+    def overlay_opened(self, element, view):
+        """Record the command that opened an overlay, once its text is in place.
+
+        Goto Symbol and Goto Line are Goto Anything opened with @ or : typed in.
+        """
+        def record():
+            if OVERLAY_INPUTS[element] == "command_palette":
+                args = {"overlay": "command_palette"}
+            else:
+                text = view.substr(sublime.Region(0, min(view.size(), 1)))
+                args = {"overlay": "goto", "text": text} if text in "@:#" and text else \
+                    {"overlay": "goto", "show_files": True}
+            self.command_ran("show_overlay", args, window_command=True)
+        sublime.set_timeout(record, 30)
 
     def pressed(self, skill_id):
         self.presses.append((skill_id, time.time()))
 
-    def command_ran(self, name, args):
+    def command_ran(self, name, args, window_command=False):
         if self.loading or name.startswith("sublime_tutor"):
             return
         now = time.time()
@@ -268,6 +403,10 @@ class Session:
             if now - at <= PRESS_WINDOW and self.coach.shortcuts.matches(skill_id, name, args):
                 keyed = True
         self.presses = [(s, t) for s, t in self.presses if now - t <= PRESS_WINDOW]
+        if not keyed and window_command:
+            # Keys pressed inside a panel never reach the practice file's
+            # observers, so a window command's keys can't be seen: unknown
+            keyed = None
         if not keyed and args and "event" in args:
             # A menu item ran it. On macOS a shortcut that is also a menu's key
             # equivalent goes to the menu before any key binding, so it may
@@ -289,19 +428,71 @@ class Session:
         def check():
             self.check_pending = False
             if self.alive():
-                self.coach.changed(self.buffer(), list(self.commands))
+                self.coach.changed(self.buffer(), list(self.commands), self.where())
                 self.flush()
         sublime.set_timeout(check, 20)
+
+    def where(self):
+        """How the window looks: which file is in front and where the cursor is (Goto),
+        and the tabs, columns and side bar (Panes and tabs)."""
+        state = self._goto_state()
+        window = self.window
+        names = {}
+        for view in window.views():
+            name = os.path.basename(view.file_name() or "")
+            if name:
+                names[name] = window.get_view_index(view)[0]
+        active = window.active_view()
+        state.update({
+            "folds": len(self.practice.folded_regions()),
+            "min_folds": len(self.practice.folded_regions()),
+            "panel": window.active_panel(),
+            "spell_check": bool(self.practice.settings().get("spell_check")),
+            "inline_diff": any(c["command"] == "toggle_inline_diff" for c in self.commands),
+            "find_results": any(v.name() == "Find Results" for v in window.views()),
+            "active": os.path.basename(active.file_name() or "") if active else None,
+            "group": window.active_group(),
+            "groups": window.num_groups(),
+            "sidebar": window.is_sidebar_visible(),
+            "untitled": any(not v.file_name() and v != self.practice and not v.is_scratch()
+                            for v in window.views()),
+        })
+        selected = len(window.selected_sheets()) if hasattr(window, "selected_sheets") else 1
+        self.most_selected = max(getattr(self, "most_selected", 1), selected)
+        state["selected"] = selected
+        state["multi_selected"] = self.most_selected > 1
+        for name, group in names.items():
+            state["open:" + name] = True
+            state["group_of:" + name] = group
+        for name in getattr(self, "closed", ()):
+            state.setdefault("open:" + name, False)
+            if name in names:
+                state["reopened"] = True
+        state.setdefault("reopened", False)
+        return state
+
+    def _goto_state(self):
+        view = self.window.active_view()
+        if view is None or view == self.practice:
+            sel = self.practice.sel()
+            return {"file": None, "row": self.practice.rowcol(sel[0].b)[0] if len(sel) else 0}
+        name = view.file_name() or ""
+        sel = view.sel()
+        return {"file": os.path.basename(name),
+                "row": view.rowcol(sel[0].b)[0] if len(sel) else 0}
 
     def buffer(self):
         view = self.practice
         text = view.substr(sublime.Region(0, view.size()))
-        sel = view.sel()
-        row, col = view.rowcol(sel[0].b) if len(sel) else (0, 0)
-        return edits.Buffer.from_text(text, row, col)
+        sels = [(view.rowcol(r.a), view.rowcol(r.b)) for r in view.sel()]
+        return edits.Buffer.from_text(text, sels=sels or None)
+
+    def current(self):
+        return self.window.is_valid() and \
+            self.window.settings().get("sublime_tutor_owner") == self.owner
 
     def alive(self):
-        return self.window.is_valid() and self.practice.is_valid()
+        return self.current() and self.practice.is_valid()
 
 
 # ----- opening and finding the tutor window --------------------------------
@@ -362,14 +553,15 @@ def start():
         session = session_for(window)
         if session:
             window.bring_to_front()
-            window.focus_view(session.practice)
+            if not getattr(session, "staged", False):
+                window.focus_view(session.practice)
             return session
     sublime.run_command("new_window")
     window = sublime.active_window()
     settings = sublime.load_settings(SETTINGS)
     width = min(max(float(settings.get("coach_width", 0.42)), 0.3), 0.6)
-    window.set_layout({"cols": [0.0, 1.0 - width, 1.0], "rows": [0.0, 1.0],
-                       "cells": [[0, 0, 1, 1], [1, 0, 2, 1]]})
+    LAYOUT["cols"] = [0.0, 1.0 - width, 1.0]
+    window.set_layout(LAYOUT)
     if hasattr(window, "set_sidebar_visible"):
         window.set_sidebar_visible(False)
     if hasattr(window, "set_minimap_visible"):
@@ -395,10 +587,31 @@ def adopt():
                          if v.settings().get("sublime_tutor_practice")), None)
         # The coach is the HTML sheet whose id the window remembers
         sheet_id = window.settings().get("sublime_tutor_sheet")
-        sheet = next((s for s in window.sheets()
-                      if isinstance(s, sublime.HtmlSheet) and s.id() == sheet_id), None)
-        if practice and sheet:
-            SESSIONS[window.id()] = Session(window, practice, sheet)
+        coaches = [s for s in window.sheets() if isinstance(s, sublime.HtmlSheet)]
+        sheet = next((s for s in coaches if s.id() == sheet_id), coaches[-1] if coaches else None)
+        if practice:
+            # The tutor window has one coach: close any copy, such as one left by
+            # two reloads in a row
+            for other in coaches:
+                if other != sheet:
+                    other.close()
+            # After a restart Sublime Text brings back the practice file but not
+            # the coach (HTML sheets aren't saved): make a new one
+            if sheet is None:
+                if window.num_groups() != 2:
+                    window.set_layout(LAYOUT)
+                    window.set_view_index(practice, 0, 0)
+                sheet = window.new_html_sheet("Sublime Tutor", "", 0, 1)
+                window.settings().set("sublime_tutor_sheet", sheet.id())
+            session = SESSIONS[window.id()] = Session(window, practice, sheet)
+            # A reload in the middle of a window exercise leaves its tabs and
+            # columns behind: put the window back
+            session.staged = True
+            session.closed = set()
+            try:
+                session._unstage()
+            except Exception:
+                session.failed("unstage after reload")
 
 
 def forget(window_id):

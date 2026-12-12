@@ -24,12 +24,16 @@ def state(window):
            "feedback": c.feedback, "progress": c.progress, "errors": session.errors}
     if c.screen == "step":
         out.update(step=c.step_index, rep=c.rep, rep_done=c.rep_done, step_done=c.step_done,
-                   skill=c.drill.skill, times=c.drill.times)
+                   skill=c.drill.skill, times=c.drill.times, until=c.drill.until,
+                   steps=c.drill.steps, play=c.drill.play)
     if c.screen in ("warmup", "quiz", "review", "practice", "speed") and c.question:
         q = c.question
         out.update(index=c.runner["index"], count=len(c.runner["items"]), format=q.format,
                    skill=q.skill, correct=q.correct, answered=c.answered,
-                   times=q.drill.times if q.drill else 1)
+                   times=q.drill.times if q.drill else 1,
+                   until=q.drill.until if q.drill else False,
+                   steps=q.drill.steps if q.drill else [],
+                   play=q.drill.play if q.drill else None)
     if c.screen == "challenge":
         out.update(fixes=c.challenge["fixes"], done=c.challenge_done, used=c.used)
     view = session.practice
@@ -74,10 +78,20 @@ class SublimeTutorLiveEditsCommand(sublime_plugin.WindowCommand):
                 view.settings().set(key, value)
             view.run_command("sublime_tutor_replace", {"text": case["text"],
                                                        "sels": case["sels"]})
-            for _ in range(case["times"]):
+            steps = []
+            for command, args in case.get("script") or []:
+                view.run_command(command, args)
+            # "until" exercises: every intermediate selection, up to five presses
+            for _ in range(0 if case.get("script") else 5 if case.get("until")
+                           else case["times"]):
                 view.run_command(case["command"], case["args"])
-            row, col = view.rowcol(view.sel()[0].b)
-            results.append({"text": view.substr(sublime.Region(0, view.size())), "row": row})
+                steps.append({"text": view.substr(sublime.Region(0, view.size())),
+                              "sels": [[list(view.rowcol(r.a)), list(view.rowcol(r.b))]
+                                       for r in view.sel()]})
+            final = {"text": view.substr(sublime.Region(0, view.size())),
+                     "sels": [[list(view.rowcol(r.a)), list(view.rowcol(r.b))]
+                              for r in view.sel()]}
+            results.append(dict(steps[-1] if steps else final, steps=steps))
         view.close()
         with open(out + ".tmp", "w") as handle:
             json.dump(results, handle)

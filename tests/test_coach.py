@@ -71,16 +71,27 @@ class DrillTests(unittest.TestCase):
 
     def test_every_drill_is_solved_by_its_shortcut(self):
         for d in self.every_drill():
-            self.assertTrue(d.solved_by(edits.apply(d.skill, d.start, d.times)), d.start)
+            if d.skill in edits.OPERATIONS and not d.play and not d.until and \
+                    len(d.steps) == 1:
+                self.assertTrue(d.solved_by(edits.apply(d.skill, d.start, d.times)), d.start)
+            elif not d.target:
+                # Scripts: the script's own result passes
+                self.assertTrue(d.solved_by(d.expected), (d.skill, d.start))
 
     def test_no_drill_starts_solved(self):
         for d in self.every_drill():
-            self.assertFalse(d.start.same_text(d.expected), (d.skill, d.start))
+            if d.skill == "jump_back":
+                # It ends where it starts, after going away: the coach passes it
+                # only once the jump back itself has run
+                continue
+            self.assertFalse(d.solved_by(d.start), (d.skill, d.start))
 
     def test_no_other_shortcut_solves_a_drill(self):
         # Otherwise the coach couldn't tell which shortcut was used
         for d in self.every_drill():
-            for other in drills.GENERATORS:
+            if d.skill not in edits.OPERATIONS or d.play or len(d.steps) > 1:
+                continue
+            for other in edits.OPERATIONS:
                 if other != d.skill and \
                         edits.OPERATIONS[other] is not edits.OPERATIONS[d.skill]:
                     self.assertFalse(d.solved_by(edits.apply(other, d.start, d.times)),
@@ -88,6 +99,8 @@ class DrillTests(unittest.TestCase):
 
     def test_marks_and_cursor_are_on_real_lines(self):
         for d in self.every_drill():
+            if d.target or d.play:
+                continue
             self.assertTrue(all(0 <= r < len(d.start.lines) for r in d.marks))
             self.assertIn(d.start.selection()[0][0], d.marks)
             self.assertLessEqual(d.start.col, len(d.start.lines[d.start.row]))
@@ -99,11 +112,16 @@ class DrillTests(unittest.TestCase):
     def test_there_is_plenty_of_variety(self):
         for track, _, _ in drills.TRACKS:
             for skill_id in drills.GENERATORS:
+                sample = drills.generate(skill_id, 0, 1, track)
+                if sample.play or sample.target or len(sample.steps) > 1:
+                    continue  # scripted tasks on hand-written snippets
                 texts = {drills.generate(skill_id, seed, 1, track).start.text() for seed in SEEDS}
                 # Lines in a fixed order, and code blocks, allow fewer variations
                 least = 60 if skill_id.startswith("swap") else 120
                 if skill_id in ("indent", "unindent", "indent_selection"):
                     least = 12
+                if skill_id == "goto_matching_bracket":
+                    least = 30
                 if skill_id == "wrap_lines":
                     least = 6
                 self.assertGreater(len(texts), least, (track, skill_id))
@@ -113,6 +131,10 @@ class DrillTests(unittest.TestCase):
             files = {drills.generate(s, seed, 0, track).file
                      for s in drills.GENERATORS for seed in range(60)}
             allowed = {k.file for k in drills.KITS + [drills.HTML_KIT] if track in k.tracks}
+            allowed |= set(drills.PROJECT) | {"Practice"}
+            for group in (drills.RENAMES, drills.SKIPS, drills.ENDINGS, drills.STARTS,
+                          drills.BRACKET_BLOCKS):
+                allowed |= {item[0] for item in group if track in item[2]}
             allowed |= {item[0] for item in drills.BLOCKS + drills.LONG if track in item[2]}
             self.assertLessEqual(files, allowed, track)
             self.assertGreaterEqual(len(files), 4, track)
@@ -140,7 +162,9 @@ class DrillTests(unittest.TestCase):
     def test_every_chapter_skill_has_a_generator_and_a_simulator(self):
         for skill_id in SKILLS:
             self.assertIn(skill_id, drills.GENERATORS)
-            self.assertIn(skill_id, edits.OPERATIONS)
+            sample = drills.generate(skill_id, 0)
+            if not (sample.play or sample.target or len(sample.steps) > 1):
+                self.assertIn(skill_id, edits.OPERATIONS)
 
     def test_wrong_turn_names_the_shortcut_used(self):
         d = drills.generate("duplicate_line", 3)
@@ -157,6 +181,8 @@ class QuestionTests(unittest.TestCase):
         for platform in keys.PLATFORMS:
             shortcuts = keys.Shortcuts(TABLE, platform)
             for skill_id in SKILLS:
+                if fmt not in course.formats(skill_id):
+                    continue
                 for seed in range(40):
                     track = drills.TRACKS[seed % 4][0]
                     yield platform, questions.make(questions.item_id(skill_id, fmt), shortcuts,
@@ -304,6 +330,28 @@ class Player:
         self.flush()
         return feedback
 
+    def solve(self, drill):
+        """Do an exercise the way the learner would, whatever its kind."""
+        names = [step[1] for step in (drill.play or drill.steps) if step[0] == "skill"]
+        commands = [dict(zip(("command", "args"), self.sc.command(n)), keyed=True)
+                    for n in names if self.sc.keys(n) or self.sc.spec(n)]
+        window = None
+        if isinstance(drill.target, dict):
+            window = dict(drill.target)
+        elif drill.target:
+            window = {"file": drill.target[0], "row": drill.target[1]}
+        if drill.kind in ("edit", "select", "move") and len(drill.steps) == 1 and \
+                not drill.play and not drill.until:
+            return self.press(drill.skill, drill.times)
+        self.buf = drill.expected.copy()
+        if window and window.get("row") is not None and window.get("file") is None:
+            self.buf.cursor(window["row"], 0)
+        self.time[0] += 1.25
+        self.coach.changed(self.buf, self.coach.commands + commands, window)
+        feedback = self.coach.feedback
+        self.flush()
+        return feedback
+
     def type_by_hand(self, buffer):
         self.buf = buffer
         self.coach.changed(buffer, self.coach.commands + [{"command": "insert", "args": {}}])
@@ -319,14 +367,13 @@ class Player:
             self.answer(answer)
         while c.screen == "step":
             while not c.step_done:
-                self.press(c.drill.skill, c.drill.times)
+                self.solve(c.drill)
             self.act("next")
         while c.screen == "quiz":
             self.answer(answer)
         if c.screen == "speed":
             while c.screen == "speed":
-                q = c.question
-                self.press(q.drill.skill, q.drill.times)
+                self.solve(c.question.drill)
             return
         for row, skill_id in c.challenge["fixes"]:
             self.buf.row, self.buf.col = row, 0
@@ -336,7 +383,7 @@ class Player:
     def answer(self, choose):
         q = self.coach.question
         if q.format == "do":
-            self.press(q.drill.skill, q.drill.times)
+            self.solve(q.drill)
         else:
             self.act("answer", choose(q))
         self.act("next")
@@ -590,7 +637,7 @@ class RenderTests(unittest.TestCase):
             for i in range(len(ch.skills)):
                 out.append(("%s step %d" % (name, i), render.render(c)))
                 for _ in range(3):
-                    p.press(c.drill.skill, c.drill.times)
+                    p.solve(c.drill)
                     out.append(("%s step %d done" % (name, i), render.render(c)))
                 p.act("next")
             while c.screen == "quiz":
@@ -599,7 +646,7 @@ class RenderTests(unittest.TestCase):
             if c.screen == "speed":
                 while c.screen == "speed":
                     out.append(("%s speed" % name, render.render(c)))
-                    p.press(c.question.drill.skill, c.question.drill.times)
+                    p.solve(c.question.drill)
             else:
                 out.append(("%s challenge" % name, render.render(c)))
                 for row, skill_id in c.challenge["fixes"]:
@@ -642,6 +689,12 @@ class RenderTests(unittest.TestCase):
 
     def test_pictures_are_drawn_by_the_simulator(self):
         for skill_id in SKILLS:
+            if skill_id not in render.PICTURES and skill_id not in render.SELECTION_PICTURES:
+                self.assertEqual(render.picture(skill_id), "")
+                continue
+            if skill_id in render.SELECTION_PICTURES:
+                self.assertIn('class="code"', render.picture(skill_id))
+                continue
             html = render.picture(skill_id)
             after = edits.apply(skill_id, render.picture_buffer(skill_id))
             for line in after.lines:
@@ -682,7 +735,8 @@ class RenderTests(unittest.TestCase):
 class CourseTests(unittest.TestCase):
 
     def test_every_shortcut_is_taught_planned_or_left_out_on_purpose(self):
-        taught = set(SKILLS)
+        taught = set(SKILLS) | {a for ch in course.CHAPTERS for s in ch.skills
+                                for a in s.alternates}
         planned = {k for keys_ in course.PLANNED.values() for k in keys_}
         left_out = set(course.NOT_TAUGHT)
         names = {n for n in TABLE["keys"] if not n.startswith("_")}
@@ -705,7 +759,7 @@ class CourseTests(unittest.TestCase):
                 for field in ("action", "why", "habit", "hint"):
                     text = s.hint_for("osx") if field == "hint" else getattr(s, field)
                     with self.subTest(skill=s.id, field=field):
-                        self.assertTrue(text[0].isupper(), text)
+                        self.assertTrue(text[0].isupper() or text[0].isdigit(), text)
                         self.assertTrue(text.endswith("."), text)
 
     def test_hints_dont_give_the_keys_away(self):
