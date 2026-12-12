@@ -34,14 +34,26 @@ listed in `course.NOT_TAUGHT` with the reason; a test checks it.
 
 ### Checking against the real editor
 
-`tools/live_test.py` (macOS only) runs every generated exercise through the
-real commands, then plays a chapter with real key presses:
+`tools/live_test.py` runs every generated exercise through the real
+commands, then plays a chapter with real key presses.
+
+On macOS it drives your own Sublime Text:
 
     python3 tools/live_test.py --chapter lines --track mix --shots /tmp/shots
 
 It needs the Accessibility permission for your terminal, takes over the
 keyboard while it runs, and restores your progress when it ends. Don't type
-while it runs.
+while it runs. Keys that other programs often take (see `Skill.clash`) are run
+as commands instead of pressed.
+
+On Linux it runs in Docker, in an X server of its own, so it needs nothing
+but Docker and leaves your desktop alone:
+
+    tools/linux_live_test.sh                  # every chapter
+    tools/linux_live_test.sh find:web goto:ops
+
+There is no Windows runner yet: on Windows the key table is checked against
+Sublime Text's own Windows key bindings by the unit tests.
 
 
 How the 2.0 lessons are made

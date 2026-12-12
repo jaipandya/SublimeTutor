@@ -3,11 +3,15 @@
 
     python3 tools/live_test.py [--chapter ID] [--track TRACK] [--shots DIR]
 
-macOS only. It needs Sublime Text 4 (build 4213 or later) with this
+On macOS it needs Sublime Text 4 (build 4213 or later) with this
 repository installed as the "Sublime Tutor" package, and the Accessibility
 permission for the terminal (System Settings > Privacy & Security >
 Accessibility), because it presses keys. Don't type while it runs: Sublime
 Text comes to the front and the keys go to whatever app is in front.
+
+On Linux it runs in an X server of its own, and presses keys with xdotool:
+tools/linux_live_test.sh builds a Docker image with Sublime Text and runs
+it there, so nothing on your desktop is touched.
 
 It checks that every exercise passes with its shortcut, that the coach saw
 the keys being pressed (not a menu), that the quiz and challenge work, and
@@ -29,9 +33,13 @@ sys.path.insert(0, ROOT)
 from tutor import course, drills, edits  # noqa: E402
 from tutor.keys import Shortcuts  # noqa: E402
 
-APP = "/Applications/Sublime Text.app"
-SUBL = APP + "/Contents/SharedSupport/bin/subl"
-DATA = os.path.expanduser("~/Library/Application Support/Sublime Text")
+PLATFORM = "osx" if sys.platform == "darwin" else "linux"
+if PLATFORM == "osx":
+    SUBL = "/Applications/Sublime Text.app/Contents/SharedSupport/bin/subl"
+    DATA = os.path.expanduser("~/Library/Application Support/Sublime Text")
+else:
+    SUBL = os.environ.get("SUBL", "/opt/sublime_text/sublime_text")
+    DATA = os.path.expanduser("~/.config/sublime-text")
 HELPER = os.path.join(DATA, "Packages", "SublimeTutorLiveTest")
 PROGRESS = os.path.join(DATA, "Packages", "User", "Sublime Tutor", "progress.json")
 
@@ -39,9 +47,23 @@ KEY_CODES = {"enter": 36, "keypad_enter": 76, "up": 126, "down": 125, "left": 12
              "right": 124, "escape": 53, "tab": 48, "backspace": 51, "delete": 117,
              "forward_slash": 44, "f5": 96, "f9": 101, "f12": 111, "home": 115, "end": 119,
              "pageup": 116, "pagedown": 121, "space": 49, "minus": 27, "-": 27,
-             "f3": 99, "f4": 118, "f6": 97, "backquote": 50, "`": 50}
+             "f3": 99, "f4": 118, "f6": 97, "backquote": 50, "`": 50,
+             # Digits as keys, not characters: keystroke "1" with modifiers doesn't
+             # reach Sublime Text as Ctrl+1 or Cmd+1, and made working shortcuts
+             # look taken
+             "0": 29, "1": 18, "2": 19, "3": 20, "4": 21, "5": 23, "6": 22, "7": 26,
+             "8": 28, "9": 25}
 MODIFIERS = {"super": "command down", "ctrl": "control down", "alt": "option down",
              "shift": "shift down"}
+# Key names for xdotool, where Sublime Text's differ
+X_KEYS = {"enter": "Return", "keypad_enter": "KP_Enter", "up": "Up", "down": "Down",
+          "left": "Left", "right": "Right", "escape": "Escape", "tab": "Tab",
+          "backspace": "BackSpace", "delete": "Delete", "forward_slash": "slash", "/": "slash",
+          "home": "Home", "end": "End", "pageup": "Prior", "pagedown": "Next",
+          "space": "space", "minus": "minus", "-": "minus", "backquote": "grave", "`": "grave",
+          "[": "bracketleft", "]": "bracketright", ".": "period", ",": "comma", ";": "semicolon",
+          "'": "apostrophe", "=": "equal", "\\": "backslash", "super": "super", "ctrl": "ctrl",
+          "alt": "alt", "shift": "shift"}
 
 WINDOW_ID_SWIFT = r"""
 import CoreGraphics
@@ -72,7 +94,7 @@ class Live:
         self.tmp = tempfile.mkdtemp(prefix="sublime-tutor-live-")
         self.state_path = os.path.join(self.tmp, "state.json")
         self.table = json.load(open(os.path.join(ROOT, "source", "shortcuts.json")))
-        self.shortcuts = Shortcuts(self.table, "osx")
+        self.shortcuts = Shortcuts(self.table, PLATFORM)
         self.window_id = None
         self.shot_names = set()
         self.presses = 0
@@ -121,6 +143,8 @@ class Live:
         # two-step shortcut: running a command there cancels the first step
         if front:
             self.command("sublime_tutor")
+        if PLATFORM == "linux":
+            return self._press_x(key, front)
         *mods, main = key.split("+")
         using = ", ".join(MODIFIERS[m] for m in mods)
         using = " using {%s}" % using if using else ""
@@ -141,19 +165,37 @@ class Live:
         self.presses += 1
         time.sleep(0.25)
 
+    def _press_x(self, key, front):
+        if front:
+            raise_window()
+        *mods, main = key.split("+")
+        names = [X_KEYS.get(m, m) for m in mods]
+        names.append(X_KEYS.get(main) or (main.upper() if main[0] == "f" and main[1:].isdigit()
+                                          else main))
+        result = subprocess.run(["xdotool", "key", "+".join(names)], capture_output=True,
+                                text=True)
+        if result.returncode:
+            raise Failure("could not press %s: %s" % (key, result.stderr.strip()))
+        self.presses += 1
+        time.sleep(0.25)
+
+    def press_until(self, key, test, what):
+        """Press a key and wait; press it once more if it got lost on the way."""
+        self.press(key)
+        try:
+            return self.wait_for(test, what, timeout=3)
+        except Failure:
+            self.retries += 1
+            self.press(key)
+            return self.wait_for(test, what)
+
     def enter_until(self, test, what):
         """Press Return and wait; press it once more if it got lost on the way.
 
         Keys go to whatever Sublime Text window macOS has in front, and now and
         then one goes astray while windows switch. The retry is counted.
         """
-        self.press("enter")
-        try:
-            return self.wait_for(test, what, timeout=3)
-        except Failure:
-            self.retries += 1
-            self.press("enter")
-            return self.wait_for(test, what)
+        return self.press_until("enter", test, what)
 
     def press_skill(self, skill_id, times=1, front=True):
         if taken(skill_id):
@@ -176,7 +218,7 @@ class Live:
             return
         self.shot_names.add(name)
         time.sleep(0.35)
-        if not self.window_id:
+        if PLATFORM == "osx" and not self.window_id:
             swift = os.path.join(self.tmp, "winid.swift")
             with open(swift, "w") as handle:
                 handle.write(WINDOW_ID_SWIFT)
@@ -188,6 +230,9 @@ class Live:
                 raise Failure("tutor window not found for screenshots")
             self.window_id = ids[0]
         path = os.path.join(self.shots, "%02d-%s.png" % (len(self.shot_names), name))
+        if PLATFORM == "linux":
+            subprocess.run(["import", "-window", "root", path], check=True)
+            return
         subprocess.run(["screencapture", "-x", "-o", "-l" + self.window_id, path], check=True)
 
     # ----- the simulators against the real editor ----------------------------------
@@ -248,8 +293,8 @@ class Live:
         s = self.wait_for(lambda s: s.get("session"), "the tutor window", 6)
         s = self.wait_for(lambda s: s["screen"] == "welcome", "the welcome screen")
         self.shot("welcome")
-        self.press(str(TRACK_KEYS[self.track]))
-        s = self.wait_for(lambda s: s["screen"] == "home", "the home screen")
+        s = self.press_until(str(TRACK_KEYS[self.track]), lambda s: s["screen"] == "home",
+                             "the home screen")
         self.shot("home")
         if self.chapter.number == 1:
             s = self.enter_until(lambda s: s["screen"] == "intro", "the chapter intro")
@@ -325,6 +370,10 @@ class Live:
         # "activate" leaves an open panel or Goto Anything as it is
         # One letter at a time, as a person types: a whole word at once can
         # outrun the Find panel's search as you type, and letters get lost
+        if PLATFORM == "linux":
+            subprocess.run(["xdotool", "type", "--delay", "60", "--", text], check=True)
+            time.sleep(0.3)
+            return
         script = ['tell application "Sublime Text" to activate', "delay 0.2"]
         for letter in text:
             script += ['tell application "System Events" to keystroke %s' % json.dumps(letter),
@@ -348,6 +397,9 @@ class Live:
                 if step[0] == "skill":
                     self.press_skill(step[1], step[2] if len(step) > 2 else 1, front=i == 0)
                 elif step[0] == "key":
+                    if i and steps[i - 1][0] == "skill":
+                        # Paste from history's list, or a panel, takes a moment to open
+                        time.sleep(0.6)
                     self.press(step[1], front=i == 0)
                 else:
                     # A panel or Goto Anything takes a moment to open, and
@@ -405,12 +457,30 @@ class Live:
         raise Failure("progress was not saved")
 
 
+def raise_window():
+    """Bring the tutor window to the front (Linux, with a window manager)."""
+    ids = subprocess.run(["xdotool", "search", "--name", "Practice project"],
+                         capture_output=True, text=True).stdout.split()
+    if ids:
+        subprocess.run(["xdotool", "windowactivate", "--sync", ids[0]], capture_output=True)
+        # The whole screen, as a learner would have it
+        subprocess.run(["xdotool", "windowmove", ids[0], "0", "0", "windowsize", ids[0],
+                        "100%", "100%"], capture_output=True)
+
+
+# Shortcuts whose keys another app takes on the Mac the test was written on
+# (see Skill.clash): Raycast has Cmd+Shift+Space and Ctrl+Option+Return, and
+# Ctrl+Space switches input sources. Change it for your own Mac.
+TAKEN_ON_MAC = {"expand_to_scope", "auto_complete", "replace_all"}
+
+
 def taken(skill_id):
-    """Whether other apps often take this shortcut's keys (see Skill.clash)."""
-    try:
-        return bool(course.skill(skill_id)[0].clash_for("osx"))
-    except KeyError:
-        return False
+    """Whether another app takes this shortcut's keys, so the test runs it.
+
+    On Linux the test has an X server and a window manager without key
+    bindings of its own: nothing else takes any keys.
+    """
+    return PLATFORM == "osx" and skill_id in TAKEN_ON_MAC
 
 
 def summary(s):
@@ -420,7 +490,6 @@ def summary(s):
 
 
 def main():
-    course.use_platform("osx")  # the live test drives Sublime Text on macOS
     parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     parser.add_argument("--shots", help="save a screenshot of every screen in this folder")
     parser.add_argument("--no-edits", action="store_true",
@@ -430,8 +499,8 @@ def main():
     parser.add_argument("--track", default="ops", choices=sorted(TRACK_KEYS),
                         help="the kind of work to pick on the welcome screen")
     args = parser.parse_args()
-    if sys.platform != "darwin":
-        print("The live test only runs on macOS.", file=sys.stderr)
+    if sys.platform not in ("darwin", "linux"):
+        print("The live test runs on macOS and Linux.", file=sys.stderr)
         return 2
     if args.shots:
         os.makedirs(args.shots, exist_ok=True)
