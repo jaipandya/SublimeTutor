@@ -106,14 +106,20 @@ class Live:
             if test(s):
                 return s
             if time.time() > end:
-                raise Failure("timed out waiting for %s; state: %s" % (what, summary(s)))
+                self.shot("failed-%d" % int(time.time()))
+                debug = s.get("debug") or {}
+                raise Failure("timed out waiting for %s; state: %s\ntext: %r\n%s" % (
+                    what, summary(s), s.get("text"),
+                    "\n".join("%s: %r" % (k, v) for k, v in debug.items())))
             time.sleep(0.15)
 
-    def press(self, key):
+    def press(self, key, front=True):
         """Press one key like 'super+shift+d' in Sublime Text."""
         # Bring the tutor window to the front: another Sublime Text window may be
-        # in front, and the key would go there
-        self.command("sublime_tutor")
+        # in front, and the key would go there. Not between the keys of a
+        # two-step shortcut: running a command there cancels the first step
+        if front:
+            self.command("sublime_tutor")
         *mods, main = key.split("+")
         using = ", ".join(MODIFIERS[m] for m in mods)
         using = " using {%s}" % using if using else ""
@@ -147,9 +153,19 @@ class Live:
             return self.wait_for(test, what)
 
     def press_skill(self, skill_id, times=1):
+        if taken(skill_id):
+            # Launchers and input sources often take these keys (Raycast has
+            # Cmd+Shift+Space): pressing them would open that app instead, so
+            # run the command the keys run
+            command, args = self.shortcuts.command(skill_id)
+            for _ in range(times):
+                self.command("sublime_tutor_live_run", {"command": command, "args": args})
+                time.sleep(0.3)
+            self.unseen += 1
+            return
         for _ in range(times):
-            for key in self.shortcuts.keys(skill_id):
-                self.press(key)
+            for i, key in enumerate(self.shortcuts.keys(skill_id)):
+                self.press(key, front=i == 0)
 
     def shot(self, name):
         if not self.shots or name in self.shot_names:
@@ -252,7 +268,7 @@ class Live:
                 fb = s["feedback"] or {}
                 # None: macOS gave the keys to a menu item, so it can't be told
                 # apart from a click (see Session.command_ran)
-                if fb.get("keyed") is False:
+                if fb.get("keyed") is False and not taken(s["skill"]):
                     raise Failure("%s passed but the key press wasn't seen: %s"
                                   % (s["skill"], fb))
                 self.unseen += fb.get("keyed") is None
@@ -365,6 +381,14 @@ class Live:
         raise Failure("progress was not saved")
 
 
+def taken(skill_id):
+    """Whether other apps often take this shortcut's keys (see Skill.clash)."""
+    try:
+        return bool(course.skill(skill_id)[0].clash)
+    except KeyError:
+        return False
+
+
 def summary(s):
     keep = ("screen", "phase", "step", "rep", "rep_done", "step_done", "skill", "format",
             "index", "feedback", "answered", "done")
@@ -374,6 +398,8 @@ def summary(s):
 def main():
     parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     parser.add_argument("--shots", help="save a screenshot of every screen in this folder")
+    parser.add_argument("--no-edits", action="store_true",
+                        help="skip checking every exercise against the real commands")
     parser.add_argument("--chapter", default="lines", choices=[c.id for c in course.CHAPTERS],
                         help="the chapter to play")
     parser.add_argument("--track", default="ops", choices=sorted(TRACK_KEYS),
@@ -397,8 +423,9 @@ def main():
         # Reload the plugin so an open tutor window starts with fresh progress
         os.utime(os.path.join(ROOT, "sublime_tutor.py"))
         time.sleep(1.5)  # let Sublime Text load the helper and the plugin
-        checked = live.check_edits()
-        print("%d exercises, in their files' syntaxes, match the real commands." % checked)
+        if not args.no_edits:
+            checked = live.check_edits()
+            print("%d exercises, in their files' syntaxes, match the real commands." % checked)
         live.command("sublime_tutor")
         exercises, right = live.run()
         print("Live test passed: chapter %d, %d exercises and the quiz (%d right), the "

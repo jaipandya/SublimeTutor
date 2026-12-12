@@ -38,6 +38,19 @@ def state(window):
         out.update(fixes=c.challenge["fixes"], done=c.challenge_done, used=c.used)
     view = session.practice
     out["text"] = view.substr(sublime.Region(0, view.size()))
+    # For a failure report: what the exercise wants, and what the editor has
+    drill = c.drill if c.screen == "step" else (c.question.drill if getattr(
+        c, "question", None) else None)
+    if drill is not None:
+        out["debug"] = {
+            "expected": drill.expected.text() if drill.expected else None,
+            "expected_sels": drill.expected.sels if drill.expected else None,
+            "target": drill.target,
+            "sels": [[list(view.rowcol(r.a)), list(view.rowcol(r.b))] for r in view.sel()],
+            "where": session.where(),
+            "commands": session.commands,
+            "panel": session.window.active_panel(),
+        }
     return out
 
 
@@ -47,6 +60,14 @@ class SublimeTutorLiveStateCommand(sublime_plugin.WindowCommand):
         with open(out + ".tmp", "w") as handle:
             json.dump(state(window), handle, default=str)
         os.replace(out + ".tmp", out)
+
+
+class SublimeTutorLiveRunCommand(sublime_plugin.WindowCommand):
+    """Run a command in the practice file, for keys another app takes first."""
+
+    def run(self, command, args=None):
+        window = next((w for w in sublime.windows() if driver().session_for(w)), self.window)
+        driver().session_for(window).practice.run_command(command, args or {})
 
 
 class SublimeTutorLiveCursorCommand(sublime_plugin.WindowCommand):
