@@ -21,6 +21,7 @@ html
 ios
 jai
 json
+KDE
 macos
 multi
 mutables
@@ -43,4 +44,5 @@ versa
 vimtutor
 whitespace
 workflows
+Xfce
 xml

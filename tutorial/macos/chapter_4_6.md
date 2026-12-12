@@ -6,8 +6,10 @@ the bigger picture.
 
 * Fold - `Cmd + Option + [`
 * Unfold - `Cmd + Option + ]`
-* Fold everything at the first level - `Cmd + K, Cmd + 1`
-* Unfold everything - `Cmd + K, Cmd + 0`
+* Fold everything at the first level - the command palette's
+  `Code Folding: Fold All`. Its shortcut, `Cmd + K, Cmd + 1`, doesn't reach
+  Sublime Text on a Mac: the menu takes the second step first.
+* Unfold everything - `Cmd + K, Cmd + J`
 
 You can also click the small arrows in the gutter, next to the line numbers, to
 fold and unfold a block.
@@ -26,7 +28,7 @@ Let's try this with the following HTML.
    the code gets folded.
 5. Select the lines from `<head>` down to `</head>` and press
    `Cmd + Option + [`. When some text is selected, exactly that text is folded.
-6. Finally, press `Cmd + K, Cmd + 0` to unfold everything.
+6. Finally, press `Cmd + K, Cmd + J` to unfold everything.
 
 ```html
 

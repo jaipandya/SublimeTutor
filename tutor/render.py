@@ -666,13 +666,13 @@ def _step(coach):
         out.append(keys(chords, "lg"))
     elif coach.rep == 1 or coach.hinted:
         out.append(keys(chords, "md"))
-    clash = s.clash_for(_platform(coach))
-    if clash and (coach.rep < 2 or coach.hinted):
-        out.append(paragraph(rich(clash), "muted small"))
+    for aside in (s.clash_for(_platform(coach)), s.note_for(_platform(coach))):
+        if aside and (coach.rep < 2 or coach.hinted):
+            out.append(paragraph(rich(aside), "muted small"))
     if also and (coach.rep < 2 or coach.hinted):
         out.append(paragraph("Also works: %s" % ("%sor%s" % (NBSP * 2, NBSP * 2)).join(
             small_keys(a) for a in also), "muted small"))
-    else:
+    if coach.rep == 2 and not coach.hinted:
         hook = ('<br><span class="muted">%s</span>' % rich(s.hint_for(_platform(coach)))) \
             if getattr(coach, "show_hook", False) else ""
         out.append(callout("", "From memory now.",

@@ -7,11 +7,11 @@ and put it in your muscle memory.
 {% if osx %}
 * Go to the beginning of the line - {{key:line_start}} or {{key:line_start_alt}}
 
-There are two shortcuts for this command, and you can use either of them. I
-personally prefer the first one, because both keys of {{key:line_start}} are
-within easy reach, while the arrow keys are a bit further away. When a long
-line is wrapped, {{key:line_start_alt}} goes to the start of the visible
-line, while {{key:line_start}} goes to the start of the whole line.
+{{key:line_start}} goes to the first character of the text on the line;
+press it again to go to the very first column. {{key:line_start_alt}} always
+goes to the very first column. When a long line is wrapped,
+{{key:line_start}} goes to the start of the visible line, while
+{{key:line_start_alt}} goes to the start of the whole line.
 {% else %}
 * Go to the beginning of the line - {{key:line_start}}
 

@@ -31,8 +31,8 @@ Shortcuts you learned in this module
 * Goto Symbol in Project - `Cmd + Shift + R`
 * Goto Definition - `F12`
 * Goto Reference - `Shift + F12`
-* Go to the beginning of the line - `Ctrl + A`
-* Go to the end of the line - `Ctrl + E`
+* Go to the beginning of the line - `Cmd + Left`
+* Go to the end of the line - `Cmd + Right`
 * Go to the matching bracket - `Ctrl + M`
 * Jump back - `Ctrl + -`
 * Jump forward - `Ctrl + Shift + -`

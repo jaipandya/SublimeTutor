@@ -299,23 +299,27 @@
         },
         "line_start": {
             "command": "move_to", "args": {"to": "bol", "extend": false},
-            "osx": {"source": "macos", "selector": "moveToBeginningOfParagraph:", "keys": ["ctrl+a"]},
+            "osx": {"source": "macos", "selector": "moveToLeftEndOfLine:", "keys": ["super+left"],
+                    "args": {"to": "bol"}},
             "windows": {"keys": ["home"]},
             "linux": {"keys": ["home"]}
         },
         "line_end": {
             "command": "move_to", "args": {"to": "eol", "extend": false},
-            "osx": {"source": "macos", "selector": "moveToEndOfParagraph:", "keys": ["ctrl+e"]},
+            "osx": {"source": "macos", "selector": "moveToRightEndOfLine:", "keys": ["super+right"],
+                    "args": {"to": "eol"}},
             "windows": {"keys": ["end"]},
             "linux": {"keys": ["end"]}
         },
         "line_start_alt": {
+            "command": "move_to", "args": {"to": "hardbol"},
             "source": "macos",
-            "osx": {"selector": "moveToLeftEndOfLine:", "keys": ["super+left"]}
+            "osx": {"selector": "moveToBeginningOfParagraph:", "keys": ["ctrl+a"]}
         },
         "line_end_alt": {
+            "command": "move_to", "args": {"to": "hardeol"},
             "source": "macos",
-            "osx": {"selector": "moveToRightEndOfLine:", "keys": ["super+right"]}
+            "osx": {"selector": "moveToEndOfParagraph:", "keys": ["ctrl+e"]}
         },
         "goto_matching_bracket": {
             "command": "move_to", "args": {"to": "brackets"},
@@ -353,9 +357,9 @@
         },
         "unfold_all": {
             "command": "unfold_all",
-            "osx": {"keys": ["super+k", "super+0"]},
-            "windows": {"keys": ["ctrl+k", "ctrl+0"]},
-            "linux": {"keys": ["ctrl+k", "ctrl+0"]}
+            "osx": {"keys": ["super+k", "super+j"]},
+            "windows": {"keys": ["ctrl+k", "ctrl+j"]},
+            "linux": {"keys": ["ctrl+k", "ctrl+j"]}
         },
 
         "find": {

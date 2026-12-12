@@ -9,13 +9,19 @@ class Skill:
     """One shortcut as the coach talks about it."""
 
     __slots__ = ("id", "title", "action", "why", "habit", "done", "hint", "alternates",
-                 "clash")
+                 "clash", "note", "not_on")
 
-    def __init__(self, id, title, action, why, habit, done, hint, alternates=(), clash=None):
+    def __init__(self, id, title, action, why, habit, done, hint, alternates=(), clash=None,
+                 note=None, not_on=None):
         self.alternates = tuple(alternates)  # other shortcuts that do the same
+        # Platforms where the shortcut can't work, and why: {"osx": "…"}. The
+        # coach leaves the skill out there
+        self.not_on = not_on or {}
         # Other apps that often take these keys first, and what to do about it:
         # text, or {"osx": …, "other": …}
         self.clash = clash
+        # Something else worth knowing on a platform: text, or {"osx": …}
+        self.note = note
         self.id = id          # its name in source/shortcuts.json and tutor/edits.py
         self.title = title    # "Duplicate a line": a heading, and a quiz answer
         self.action = action  # "Copies the line…": what it does, in one sentence
@@ -31,13 +37,31 @@ class Skill:
         return self.hint
 
     def clash_for(self, platform):
-        if isinstance(self.clash, dict):
-            return self.clash.get(platform) or self.clash.get("other")
-        return self.clash
+        return _for(self.clash, platform)
+
+    def note_for(self, platform):
+        return _for(self.note, platform)
+
+
+def _for(text, platform):
+    """Text for a platform: text, or {"osx": …, "other": …}."""
+    if isinstance(text, dict):
+        return text.get(platform) or text.get("other")
+    return text
+
+
+# The platform the coach teaches for; None while nothing has chosen one
+# (the tests, the tools), so every skill counts
+_PLATFORM = [None]
+
+
+def use_platform(platform):
+    _PLATFORM[0] = platform
 
 
 class Chapter:
-    __slots__ = ("id", "number", "title", "summary", "intro", "skills", "minutes", "challenge")
+    __slots__ = ("id", "number", "title", "summary", "intro", "all_skills", "minutes",
+                 "challenge")
 
     def __init__(self, id, number, title, summary, intro, skills, minutes, challenge="speed"):
         self.id = id
@@ -45,11 +69,16 @@ class Chapter:
         self.title = title
         self.summary = summary
         self.intro = intro
-        self.skills = skills
+        self.all_skills = skills
         self.minutes = minutes
         # "tidy": tidy a messy file (chapter 1); "speed": every shortcut once,
         # against the clock
         self.challenge = challenge
+
+    @property
+    def skills(self):
+        """The skills taught on the platform in use."""
+        return [s for s in self.all_skills if _PLATFORM[0] not in s.not_on]
 
 
 LINES = Chapter(
@@ -282,15 +311,14 @@ SELECTIONS = Chapter(
               "The first press stops at the indentation, which is usually where you want to "
               "type.",
               "Jumped",
-              {"osx": "Like the start of the alphabet, with the Mac's other modifier.",
-               "other": "The key named after it, above the arrow keys."},
-              alternates=("line_start_alt",)),
+              {"osx": "The Left arrow, with your main modifier.",
+               "other": "The key named after it, above the arrow keys."}),
         Skill("line_end", "Go to the end of the line",
               "Jumps to the end of the line.",
               "Add a semicolon or a comment at the end of a line without holding an arrow.",
               "Jump to the end, then add a line below: two presses, wherever you started.",
               "Jumped",
-              {"osx": "E for end, with the Mac's other modifier.",
+              {"osx": "The Right arrow, with your main modifier.",
                "other": "The key named after it, above the arrow keys."},
               alternates=("line_end_alt",)),
     ],
@@ -325,7 +353,10 @@ CURSORS = Chapter(
               "Use it when you're sure. Use next occurrence when you want to check each one.",
               "Renamed", {"osx": "G for global, with two modifiers.",
                           "other": "The find-next function key, with the modifier that "
-                                   "opens menus."}),
+                                   "opens menus."},
+              clash={"linux": "Some Linux desktops, such as KDE and Xfce, use Alt+F3 "
+                     "themselves. If nothing happens here, free it in your desktop's keyboard "
+                     "settings, or press Skip."}),
         Skill("split_into_lines", "Split into lines",
               "Splits a selection of several lines into one selection per line, each with its "
               "own cursor.",
@@ -337,12 +368,18 @@ CURSORS = Chapter(
               "Type the same thing on several lines in one go.",
               "Start at the beginning of the first line, and every line gets the same edit at "
               "its start.",
-              "Done", "The Down arrow, with two modifiers."),
+              "Done", "The Down arrow, with two modifiers.",
+              clash={"windows": "On some Windows laptops, Ctrl+Alt with an arrow turns the "
+                     "screen around. If it does, turn off the graphics driver's shortcut keys, or "
+                     "press Skip."}),
         Skill("column_select_up", "Add a cursor above",
               "Adds a cursor on the line above, at the same column.",
               "The same as adding a cursor below, going up.",
               "Pair it with adding a cursor below: the same modifiers, the other arrow.",
-              "Done", "The Up arrow, with two modifiers."),
+              "Done", "The Up arrow, with two modifiers.",
+              clash={"windows": "On some Windows laptops, Ctrl+Alt with an arrow turns the "
+                     "screen around. If it does, turn off the graphics driver's shortcut keys, or "
+                     "press Skip."}),
         Skill("soft_undo", "Soft undo",
               "Undoes the last change of selection, such as one occurrence too many, without "
               "undoing any edits.",
@@ -393,7 +430,10 @@ FIND = Chapter(
               "Unlike selecting the next occurrence, it moves the selection instead of adding "
               "to it.",
               "Found", {"osx": "G, with your main modifier and the one for special characters.",
-                        "other": "The function key for searching again, with Ctrl."}),
+                        "other": "The function key for searching again, with Ctrl."},
+              clash={"linux": "KDE uses Ctrl with a function key to switch desktops. If "
+                     "nothing happens here, free it in your desktop's keyboard settings, or "
+                     "press Skip."}),
         Skill("incremental_find", "Incremental find",
               "Opens a find panel that selects the match as you type. Return closes it and "
               "leaves the match selected.",
@@ -524,12 +564,18 @@ PANES = Chapter(
               "Moves the keyboard to the first column.",
               "Switch between side-by-side files without the mouse.",
               "The number is the column: 1 for the first, 2 for the second.",
-              "Moved", "1, with Ctrl."),
+              "Moved", "1, with Ctrl.",
+              clash={"osx": "macOS uses Ctrl with a number to switch between desktops, if you "
+                     "have several. If nothing happens here, turn that off in System Settings, "
+                     "Keyboard, Keyboard Shortcuts, Mission Control, or press Skip."}),
         Skill("focus_group_2", "Go to the second column",
               "Moves the keyboard to the second column.",
               "The same as going to the first column, one column along.",
               "Pair it with moving a file there to set up a side-by-side view.",
-              "Moved", "2, with Ctrl."),
+              "Moved", "2, with Ctrl.",
+              clash={"osx": "macOS uses Ctrl with a number to switch between desktops, if you "
+                     "have several. If nothing happens here, turn that off in System Settings, "
+                     "Keyboard, Keyboard Shortcuts, Mission Control, or press Skip."}),
         Skill("move_to_group_1", "Move a file to the first column",
               "Moves the tab in front into the first column.",
               "Rearrange side-by-side files without dragging tabs.",
@@ -581,11 +627,16 @@ FOLDING = Chapter(
               "Folds every top-level block, so you see just the names of the functions.",
               "An outline of the whole file, in one press.",
               "Fold everything, find the function you want, then unfold just that one.",
-              "Folded", "Two steps: the K prefix, then 1 for the first level."),
+              "Folded", "Two steps: the K prefix, then 1 for the first level.",
+              not_on={"osx": "the menu takes the second step, Cmd+1, first and goes to the "
+                             "first tab; the command palette's Code Folding: Fold All works"}),
         Skill("unfold_all", "Unfold everything", "Unfolds everything in the file.",
-              "Back to the full file after reading the outline.",
-              "Pair it with folding everything: the K prefix, then 0 instead of 1.",
-              "Unfolded", "Two steps: the K prefix, then 0."),
+              "Back to the whole file after reading an outline.",
+              "Fold what you're not reading as you go, then bring it all back in one press.",
+              "Unfolded", "Two steps: the K prefix, then J.",
+              note={"osx": "To fold everything on a Mac, run Code Folding: Fold All from the "
+                     "command palette. Its shortcut, Cmd+K, Cmd+1, doesn't reach Sublime Text: "
+                     "the menu takes Cmd+1 and goes to your first tab."}),
         Skill("next_modification", "Next change",
               "Jumps to the next line you changed since the file was saved.",
               "Review your own changes before you commit, without hunting for them.",
@@ -649,7 +700,9 @@ POWER = Chapter(
               "Shows what you copied recently, to paste any of it.",
               "Copy several things, then paste each where it goes.",
               "Copy freely: nothing is lost when you copy something new.",
-              "Pasted", "Two steps: the K prefix, then V, as in paste."),
+              "Pasted", "Two steps: the K prefix, then V, as in paste.",
+              note="The list keeps the keyboard until you choose: pick with the arrow keys and "
+                   "Return, or press Escape to close it without pasting."),
         Skill("find_in_files", "Find in Files",
               "Searches every file in the project, and lists the matches.",
               "Find everywhere a function, a setting or a message is used.",
@@ -699,6 +752,8 @@ NOT_TAUGHT = {
     "use_selection_for_replace": "the Replace panel's version of Use the selection for find",
     "quick_find_prev": "the reverse of Quick find",
     "goto_word": "on Windows and Linux only; Goto Anything with # does the same everywhere",
+    "line_start_alt": "on macOS, Ctrl+A goes to the very first column, not to where the text "
+                      "starts: the chapter teaches Cmd+Left",
     "settings": "on macOS only; the command palette's Preferences: Settings works everywhere",
     "unindent_selection": "a variant of Indent a selection, mentioned with it",
 }
@@ -724,7 +779,7 @@ def chapter(chapter_id):
 
 def skill(skill_id):
     for ch in CHAPTERS:
-        for s in ch.skills:
+        for s in ch.all_skills:
             if s.id == skill_id:
                 return s, ch
     raise KeyError(skill_id)

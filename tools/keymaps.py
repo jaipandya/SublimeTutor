@@ -32,7 +32,7 @@ HEADER = """\
 
 
 def observed_skills():
-    return [s for ch in course.CHAPTERS for s in ch.skills]
+    return [s for ch in course.CHAPTERS for s in ch.all_skills]
 
 
 def bindings(table, platform):

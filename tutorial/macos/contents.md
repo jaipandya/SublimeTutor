@@ -55,7 +55,7 @@ example `chapter_2_1`.
 
 1. Goto Symbol in Project - `Cmd + Shift + R`
 2. Goto Definition - `F12`
-3. Go to the beginning / end of a line - `Ctrl + A` / `Ctrl + E`
+3. Go to the beginning / end of a line - `Cmd + Left` / `Cmd + Right`
 4. Go to the matching bracket - `Ctrl + M`
 5. Jump back / forward - `Ctrl + -` / `Ctrl + Shift + -`
 6. Fold / unfold - `Cmd + Option + [` / `Cmd + Option + ]`
