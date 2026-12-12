@@ -114,6 +114,7 @@ a { color: {accent}; text-decoration: none; }
 .card.primary { background-color: {accent_bg}; }
 .card-title { font-weight: bold; font-size: {lg}; }
 .card-title a { color: {text}; }
+a.whole { display: block; color: {text}; }
 .card-body { font-size: {sm}; color: {muted}; line-height: 1.6; }
 
 .row { padding: {s3} 0; border-bottom: 1px solid {line}; line-height: 1.8; }
@@ -217,11 +218,7 @@ def rich(text):
 
 
 def link(text, name, arg=None):
-    args = {"name": name}
-    if arg is not None:
-        args["arg"] = arg
-    href = "subl:sublime_tutor_action %s" % json.dumps(args)
-    return "<a href='%s'>%s</a>" % (attr(href), text)
+    return "<a href='%s'>%s</a>" % (attr(href(name, arg)), text)
 
 
 # ----- components ------------------------------------------------------------------
@@ -286,12 +283,35 @@ def callout(kind, head, body=""):
         kind, head, (" " + body) if body else "")
 
 
-def card(title_html, body, primary=False):
+def href(name, arg=None):
+    args = {"name": name}
+    if arg is not None:
+        args["arg"] = arg
+    return "subl:sublime_tutor_action %s" % json.dumps(args)
+
+
+def whole(cls, title_html, body, extra, action):
+    """A card or row that is one link, so a click anywhere on its text works.
+
+    minihtml drops blocks inside a link, so the link goes inside the block
+    and holds its lines as spans.
+    """
+    lines = '<span class="%s-title">%s</span><br><span class="%s-body">%s</span>%s' % (
+        cls.split()[0], title_html, cls.split()[0], body, extra)
+    return "<div class='%s'><a class='whole' href='%s'>%s</a></div>" % (
+        cls, attr(href(*action)), lines)
+
+
+def card(title_html, body, primary=False, action=None):
+    if action:
+        return whole("card primary" if primary else "card", title_html, body, "", action)
     return ('<div class="card%s"><div class="card-title">%s</div><div class="card-body">%s'
             '</div></div>' % (" primary" if primary else "", title_html, body))
 
 
-def row(title_html, body, extra=""):
+def row(title_html, body, extra="", action=None):
+    if action:
+        return whole("row", title_html, body, extra, action)
     return ('<div class="row"><div class="row-title">%s</div><div class="row-body">%s</div>%s'
             '</div>' % (title_html, body, extra))
 
@@ -529,34 +549,35 @@ def _home(coach):
         ch = course.chapter(resume["chapter"])
         where = {"quiz": "the quiz", "challenge": "the challenge"}.get(
             resume.get("phase"), "step %d of %d" % (resume.get("step", 0) + 1, len(ch.skills)))
-        out.append(card(link("Continue " + esc(ch.title), "continue"),
+        out.append(card("Continue " + esc(ch.title),
                         "Chapter %d, %s. Press %s to carry on." % (ch.number, where,
                                                                   _enter(coach)),
-                        primary=True))
+                        primary=True, action=("continue",)))
     due = leitner.due(p, p["chapters_done"], coach.day)
     if coach.learnt_skills():
         review = ("%d question%s due. Recalling a shortcut just before you'd forget it is what "
                   "makes it stick." % (len(due), "" if len(due) == 1 else "s")) if due else \
             "Nothing due right now. Come back tomorrow."
         if due and not resume:
-            out.append(card(link("Review", "review"), review, primary=True))
+            out.append(card("Review", review, primary=True, action=("review",)))
         else:
-            out.append(row(link("Review", "review"), review))
-        out.append(row(link("Practice", "practice"),
-                       "Endless questions on what you have learnt, your weakest shortcuts first."))
+            out.append(row("Review", review, action=("review",)))
+        out.append(row("Practice",
+                       "Endless questions on what you have learnt, your weakest shortcuts first.",
+                       action=("practice",)))
     out.append(section("Chapters"))
     for ch in course.CHAPTERS:
         record = p["chapters"].get(ch.id, {})
         extra = ""
         if record.get("done"):
             strengths = [leitner.strength(p, s.id, course.formats(s.id)) for s in ch.skills]
-            extra = '<div class="row-body">%s%sStrength</div>' % (
+            extra = '<br><span class="row-body">%s%sStrength</span>' % (
                 meter(sum(strengths) / len(strengths), 10), NBSP * 2)
         out.append(row('<span class="num">%d</span>%s%s%s<span class="hint">%d shortcuts, '
                        'about %d minutes</span>' % (
-                           ch.number, NBSP * 3, link(esc(ch.title), "chapter", ch.id), NBSP * 3,
+                           ch.number, NBSP * 3, esc(ch.title), NBSP * 3,
                            len(ch.skills), ch.minutes),
-                       esc(ch.summary), extra))
+                       esc(ch.summary), extra, action=("chapter", ch.id)))
     if course.UPCOMING:
         out.append(section("Coming next"))
     for i, (name, summary) in enumerate(course.UPCOMING):
@@ -609,13 +630,18 @@ def _feedback(coach):
                        % link("reset the file", "reset"))
     if kind == "progress" and fb.get("left"):
         return callout("", "Good, keep going.", "%d more." % fb["left"])
+    # Windows hasn't been played with real key presses: say so, and how to move on
+    untried = (" Sublime Tutor hasn't been tried on Windows with real key presses yet: if the "
+               "shortcut doesn't work here, %s and %s." % (link("skip it", "skip"),
+                                                          link("tell us", "report"))
+               if getattr(coach, "forgiving", False) else "")
     if kind == "wrong":
         other, _ = course.skill(fb["skill"])
         return callout("danger", "That was %s." % esc(other.title.lower()),
-                       "Press %s to undo it, then try again." % undo)
+                       "Press %s to undo it, then try again.%s" % (undo, untried))
     if kind == "off":
-        return callout("", "Not quite.", "Press %s to undo, or %s." % (
-            undo, link("reset the file", "reset")))
+        return callout("", "Not quite.", "Press %s to undo, or %s.%s" % (
+            undo, link("reset the file", "reset"), untried))
     return ""
 
 
@@ -684,7 +710,8 @@ def _step(coach):
         out.append(callout("success", head, body))
     else:
         out.append(_feedback(coach))
-    out.append(footer(link("Reset", "reset"), link("Skip", "skip"), link("Home", "home")))
+    out.append(footer(link("Reset", "reset"), link("Skip", "skip"), link("Home", "home"),
+                      link("Report a problem", "report")))
     return "".join(out)
 
 
@@ -784,7 +811,8 @@ def _runner(coach):
                                "%s It comes back soon." % esc(q.explain)))
     if answered and not speed:
         out.append(actions(_platform(coach), "Next", "next"))
-    out.append(footer(link("Skip", "skip"), link("Home", "home")))
+    out.append(footer(link("Skip", "skip"), link("Home", "home"),
+                      link("Report a problem", "report")))
     return "".join(out)
 
 
@@ -806,7 +834,8 @@ def _challenge(coach):
     else:
         out.append(paragraph("Shortcuts used: %d. Par is %d." % (coach.used, ch["par"]),
                              "muted small"))
-    out.append(footer(link("Reset", "reset"), link("Skip", "skip"), link("Home", "home")))
+    out.append(footer(link("Reset", "reset"), link("Skip", "skip"), link("Home", "home"),
+                      link("Report a problem", "report")))
     return "".join(out)
 
 

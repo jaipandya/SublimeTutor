@@ -79,8 +79,6 @@ Ten chapters, 82 shortcuts, about two and a quarter hours in all:
     history, completions and Find in Files
 
 The coach shows the shortcuts for your computer: macOS, Windows or Linux.
-Some keys are often taken by other programs, such as launchers, window
-managers and desktop switching: the coach says when, and what to do.
 
 Your progress is saved, so you can stop after any exercise and carry on
 later.
@@ -98,6 +96,12 @@ https://www.sublimetext.com/download.
 
 Every shortcut has been checked against the key bindings that ship with
 Sublime Text 4 (build 4215), and every exercise against the real commands.
+Every chapter has been played with real key presses in Sublime Text on
+macOS and on Linux. On Windows the shortcuts are checked against Sublime
+Text's own Windows key bindings, but the course hasn't been played there
+yet, so the coach is forgiving: a right result counts, however you got
+there. If something doesn't work, choose Report a problem at the bottom of
+the coach.
 Sublime Text 3 is no longer covered.
 
 
@@ -146,10 +150,13 @@ example binding into your key bindings file and save it.
 The tutor opens in a new window. Pick the kind of work you do, and press
 Return to start the first chapter.
 
-A few shortcuts use keys that other programs often take first, such as
-Cmd+Shift+Space (launchers like Raycast and Alfred) and Ctrl+Space (switching
-input sources). The coach says so on those steps. If nothing happens when you
-press them, change the other program's hotkey or skip the exercise.
+A few shortcuts use keys that other programs often take first: launchers
+such as Raycast and Alfred (Cmd+Shift+Space), switching input sources
+(Ctrl+Space), window managers such as Rectangle (Ctrl+Option+Return),
+switching desktops (Ctrl with a number on macOS, Ctrl with a function key
+on KDE) and some Windows graphics drivers (Ctrl+Alt with an arrow). The
+coach says so on those steps. If nothing happens when you press them, change
+the other program's shortcut or skip the exercise.
 
 
 Symbols used in this guide

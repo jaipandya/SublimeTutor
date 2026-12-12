@@ -10,6 +10,7 @@ DevOps and sysadmin, or a mix. The same seed always makes the same exercise,
 so a test can check thousands of them. Pure Python.
 """
 import random
+import re
 
 from . import edits
 
@@ -1466,6 +1467,36 @@ def _syntax_for(name):
     return SYNTAX[PROJECT_SYNTAX.get(ext, "plain")]
 
 
+def _fuzzy(typed, name):
+    """Whether Goto Anything would list name for typed: its letters in order."""
+    rest = iter(name.lower())
+    return all(c in rest for c in typed.lower())
+
+
+def _letters_for(target, others, least=3):
+    """The shortest start of target that lists only target in Goto Anything.
+
+    "app" would list app.py and app.js, so the exercise suggests "app.p".
+    """
+    others = [o for o in others if o != target]
+    for k in range(min(least, len(target)), len(target) + 1):
+        if not any(_fuzzy(target[:k], o) for o in others):
+            return target[:k]
+    return target
+
+
+def _symbols_in(names):
+    """Every function defined in some project files (as _def_row finds them)."""
+    found = []
+    for name in names:
+        for line in PROJECT[name].split("\n"):
+            m = re.match(r"(?:def |export function |export async function )(\w+)\(|(\w+)\(\) \{",
+                         line.strip())
+            if m:
+                found.append(m.group(1) or m.group(2))
+    return found
+
+
 def _code_for(track, rng):
     return PROJECT_CODE[track] if track in PROJECT_CODE else PROJECT_CODE[rng.choice(
         sorted(PROJECT_CODE))]
@@ -1497,7 +1528,7 @@ def _goto(skill, start, name, task, play, target, marks=()):
 def goto_anything(rng, level, track):
     files = FILES_BY_TRACK.get(track) or sorted(PROJECT)
     here, there = rng.sample(files, 2)
-    stem = there.split(".")[0][:4].lower()
+    stem = _letters_for(there, sorted(PROJECT), least=4)
     return _goto("goto_anything", _practice(here, rng), here,
                  "Open %s with Goto Anything: type a few letters of its name, such as %s, and "
                  "press Return." % (code(there), code(stem)),
@@ -1511,7 +1542,8 @@ def goto_symbol(rng, level, track):
     return _goto("goto_symbol", _practice(defs, rng), defs,
                  "Jump to the function %s in this file: open Goto Symbol, type part of its "
                  "name, and press Return." % code(symbol),
-                 [("skill", "goto_symbol"), ("type", symbol[:5]), ("key", "enter")],
+                 [("skill", "goto_symbol"),
+                  ("type", _letters_for(symbol, _symbols_in([defs]), least=5)), ("key", "enter")],
                  (None, row))
 
 
@@ -1555,7 +1587,9 @@ def goto_symbol_in_project(rng, level, track):
     return _goto("goto_symbol_in_project", _practice(uses, rng), uses,
                  "%s is defined in another file. Find it with Goto Symbol in Project: type part "
                  "of the name and press Return." % code(symbol),
-                 [("skill", "goto_symbol_in_project"), ("type", symbol[:6]), ("key", "enter")],
+                 [("skill", "goto_symbol_in_project"),
+                  ("type", _letters_for(symbol, _symbols_in(sorted(PROJECT)), least=6)),
+                  ("key", "enter")],
                  (defs, _def_row(PROJECT[defs], symbol)))
 
 
@@ -1901,10 +1935,14 @@ def paste_from_history(rng, level, track):
     expected = list(lines)
     expected[-1] = older
     drill = Drill("paste_from_history", start, edits.Buffer(expected), [len(lines) - 1],
-                  "You copied %s, then %s. Paste the first one: open the paste history, pick "
-                  "it and press Return." % (code(older), code(newer)),
+                  "You copied %s, then %s. Paste %s: open the paste history, pick it with "
+                  "the arrow keys and press Return."
+                  % (code(older), code(newer), code(older)),
                   NOTES["paste_from_history"], 1, kit.file, kit.syntax)
-    drill.play = [("skill", "paste_from_history"), ("key", "down"), ("key", "enter")]
+    # The list opens with nothing picked on macOS and Linux: the first Down
+    # picks the newest, the second the one before it
+    drill.play = [("skill", "paste_from_history"), ("key", "down"), ("key", "down"),
+                  ("key", "enter")]
     drill.stage = {"copied": [older, newer]}
     return drill
 
@@ -1920,12 +1958,31 @@ def find_in_files(rng, level, track):
     return drill
 
 
-def _result_drill(skill, rng, track, task, keys, file_of):
+def _results(word):
+    """Find in Files' results for word, in its order: (file, row) for each line.
+
+    It ignores case by default, lists files by name ignoring case, and lines
+    in order.
+    """
+    found = []
+    for name in sorted(PROJECT, key=str.lower):
+        for row, line in enumerate(PROJECT[name].split("\n")):
+            if word.lower() in line.lower():
+                found.append((name, row))
+    return found
+
+
+def _result_drill(skill, rng, track, task, keys, pick):
     defs, uses, symbols = _code_for(track, rng)
-    symbol = rng.choice([s for s in symbols if s in PROJECT[uses]])
+    # Results in two files at least, and one on each line, so that each press
+    # lands somewhere new
+    symbol = rng.choice([s for s in symbols if len({f for f, _ in _results(s)}) >= 2 and
+                         all(line.lower().count(s.lower()) <= 1
+                             for text in PROJECT.values() for line in text.split("\n"))])
+    name, row = pick(_results(symbol))
     drill = _window_drill(skill, rng, task % code(symbol),
                           [("skill", "find_in_files"), ("type", symbol), ("key", "enter")] + keys,
-                          {"active": file_of(defs, uses)}, {"tabs": []})
+                          {"active": name, "row": row}, {"tabs": []})
     return drill
 
 
@@ -1933,14 +1990,17 @@ def next_result(rng, level, track):
     return _result_drill("next_result", rng, track,
                          "Search the project for %s with Find in Files, then open the first "
                          "result with Next result.", [("skill", "next_result")],
-                         lambda defs, uses: sorted([defs, uses])[0])
+                         lambda results: results[0])
 
 
 def prev_result(rng, level, track):
+    # Measured: Previous result doesn't wrap round from the first result
     return _result_drill("prev_result", rng, track,
-                         "Search the project for %s, then go to the last result with Previous "
-                         "result.", [("skill", "prev_result")],
-                         lambda defs, uses: sorted([defs, uses])[-1])
+                         "Search the project for %s, press Next result twice, then go back "
+                         "one with Previous result.",
+                         [("skill", "next_result"), ("skill", "next_result"),
+                          ("skill", "prev_result")],
+                         lambda results: results[0])
 
 
 GENERATORS = {

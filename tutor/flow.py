@@ -26,7 +26,8 @@ PRAISE = ["Nice.", "Clean.", "Smooth.", "That's it.", "Spot on.", "Easy.", "Shar
 
 class Coach:
 
-    def __init__(self, progress, shortcuts, day, seed=None, observing=True, clock=time.monotonic):
+    def __init__(self, progress, shortcuts, day, seed=None, observing=True, clock=time.monotonic,
+                 forgiving=False):
         self.clock = clock
         self.loaded_at = clock()
         self.progress = progress
@@ -34,6 +35,10 @@ class Coach:
         self.day = day
         self.rng = random.Random(seed)
         self.observing = observing  # whether key presses can be told apart from menus
+        # Where the coach hasn't been tried with real key presses (Windows): a
+        # right result counts, however it was reached, and the coach never says
+        # the keys weren't used
+        self.forgiving = forgiving
         self.effects = []
         self.feedback = None        # {"kind": "good"|"wrong"|"hand"|"progress", "text": …}
         self.home()
@@ -488,6 +493,16 @@ class Coach:
             self._load_challenge()
             self.used = 0
 
+    def _act_report(self, _):
+        """Report a problem: what the learner was doing, for the issue."""
+        skill = getattr(self, "skill", None) if self.screen == "step" else None
+        if self.screen != "step" and getattr(self, "question", None) is not None:
+            skill = course.skill(self.question.skill)[0]
+        self._emit(do="report", screen=self.screen,
+                   chapter=self.chapter.id if getattr(self, "chapter", None) else None,
+                   skill=skill.id if skill else None,
+                   keys=self.shortcuts.text(skill.id) if skill else None)
+
     def _act_skip(self, _):
         s = self.screen
         if s == "step":
@@ -529,8 +544,16 @@ class Coach:
         drill = self.drill
         if drill.solved_by(buffer, getattr(self, "window", None)):
             used = self._used(drill.skill, commands)
-            if used:
-                keyed = used.get("keyed") if self.observing else None
+            on_the_way = not used and any(step[0] == "skill" and step[1] != drill.skill
+                                          for step in (drill.play or ()))
+            if on_the_way:
+                # Another shortcut of the exercise, such as Next result before
+                # Previous result, can pass through the goal
+                self.feedback = None
+            elif used or self.forgiving:
+                keyed = used.get("keyed") if used and self.observing else None
+                if self.forgiving and not keyed:
+                    keyed = None
                 self.feedback = {"kind": "good", "keyed": keyed}
                 passed(keyed)
             else:

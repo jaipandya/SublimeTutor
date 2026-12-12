@@ -22,6 +22,11 @@ Sublime Tutor is now an interactive coach.
   often takes a shortcut's keys, such as a launcher or a window manager, the
   coach says so and what to do.
 
+- Played chapter by chapter with real key presses on macOS and Linux. On
+  Windows it hasn't been played yet, so the coach is forgiving there: a
+  right result counts, however you got there. If anything doesn't work,
+  choose Report a problem at the bottom of the coach.
+
 Your progress is saved as you go. Sublime Tutor 3 needs Sublime Text 4,
 build 4213 or later.
 

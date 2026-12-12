@@ -9,6 +9,8 @@ import json
 import os
 import time
 import traceback
+import urllib.parse
+import webbrowser
 
 import sublime
 
@@ -20,6 +22,7 @@ PACKAGE = __package__.split(".")[0]
 SETTINGS = "Sublime Tutor.sublime-settings"
 TABLE_RESOURCE = "Packages/%s/source/shortcuts.json" % PACKAGE
 MARKS = "sublime_tutor_marks"
+ISSUES = "https://github.com/jaipandya/SublimeTutor/issues/new"
 PRESS_WINDOW = 1.0   # seconds between a key press and its command
 KEYBOARD_CHECK_MS = 250
 AFTER_PASS_MS = 1200  # how long a panel stays open after an exercise passes
@@ -104,6 +107,16 @@ def today():
     return datetime.date.today().toordinal()
 
 
+def package_version():
+    """The newest version in messages.json."""
+    try:
+        versions = json.loads(sublime.load_resource("Packages/%s/messages.json" % PACKAGE))
+        return max((v for v in versions if v[0].isdigit()),
+                   key=lambda v: tuple(int(p) for p in v.split(".")))
+    except Exception:
+        return "unknown"
+
+
 def shortcut_table():
     return json.loads(sublime.load_resource(TABLE_RESOURCE))
 
@@ -136,8 +149,9 @@ class Session:
         if not window.project_data():
             window.set_project_data({"folders": [{"path": self.project,
                                                   "name": "Practice project"}]})
+        # Windows hasn't been played with real key presses: be forgiving there
         self.coach = Coach(load_progress(), Shortcuts(shortcut_table(), sublime.platform()),
-                           today())
+                           today(), forgiving=sublime.platform() == "windows")
         self.flush()
         sublime.set_timeout(self.keep_keyboard, KEYBOARD_CHECK_MS)
 
@@ -181,7 +195,6 @@ class Session:
         buffer = effect["buffer"]
         self.loading = True
         self.token += 1
-        forget_jumps(self.window)
         view.set_read_only(False)
         view.run_command("sublime_tutor_replace", {
             "text": buffer.text() if buffer.lines != [""] else "",
@@ -207,6 +220,11 @@ class Session:
             self.window.focus_view(view)
         if effect.get("stage"):
             self._stage(effect["stage"])
+        # Once the tabs have settled (switching tabs counts as a jump), start
+        # the jump history at the exercise's cursor
+        token = self.token
+        sublime.set_timeout(lambda: self.token == token and self.alive() and
+                            start_jumps(self.window, self.practice), 150)
 
     def _file(self, name, syntax):
         """Name the practice tab after the exercise's file, with its colours."""
@@ -326,6 +344,22 @@ class Session:
             self.coach.action(effect["action"])
             self.flush()
         sublime.set_timeout(run, effect["ms"])
+
+    def _effect_report(self, effect):
+        """Open a new GitHub issue, filled in with what the learner was doing.
+
+        Nothing is sent: the browser shows the issue, and the learner decides.
+        """
+        lines = ["What happened:", "", "", "What I expected:", "", "", "---",
+                 "Sublime Tutor %s, Sublime Text %s, %s" % (
+                     package_version(), sublime.version(), sublime.platform())]
+        if effect.get("chapter"):
+            lines.append("Chapter: %s, screen: %s" % (effect["chapter"], effect["screen"]))
+        if effect.get("skill"):
+            lines.append("Shortcut: %s (%s)" % (effect["skill"], effect.get("keys") or ""))
+        title = "Problem with %s" % effect["skill"] if effect.get("skill") else "Problem"
+        webbrowser.open(ISSUES + "?" + urllib.parse.urlencode(
+            {"title": title, "body": "\n".join(lines)}))
 
     def _effect_phase(self, effect):
         self.phase = effect["value"]
@@ -674,19 +708,20 @@ def adopt():
                 session.failed("unstage after reload")
 
 
-def forget_jumps(window):
-    """Start the tutor window's jump history afresh.
+def start_jumps(window, view):
+    """Start the tutor window's jump history afresh, at the view's cursor.
 
     Each exercise stands alone: Jump back shouldn't go to where an earlier
     exercise left the cursor, or to a file it opened. Sublime Text keeps the
-    history per window, in Default/history_list.py. Clear it before the
-    exercise places its cursor, so that place is the first one recorded.
+    history per window, in Default/history_list.py.
     """
     try:
         from Default import history_list
         history_list.jump_history_dict.pop(window.id(), None)
     except Exception:  # an older or changed Default package: leave it be
-        pass
+        return
+    view.run_command("add_jump_record",
+                     {"selection": [[r.a, r.b] for r in view.sel()]})
 
 
 def forget(window_id):

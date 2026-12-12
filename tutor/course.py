@@ -538,13 +538,19 @@ PANES = Chapter(
               "used.",
               "Move a file into the second column once it's split.",
               "Split", {"osx": "2, with Cmd and the modifier for special characters.",
-                        "other": "2, with the modifier that opens menus and Shift."}),
+                        "other": "2, with the modifier that opens menus and Shift."},
+              clash={"windows": "With more than one keyboard language, Windows may switch "
+                     "language when you press Alt+Shift. If it does, change the language "
+                     "shortcut in Windows' settings, or press Skip."}),
         Skill("layout_single", "One column",
               "Puts the window back into a single column.",
               "Back to one file at a time when you're done comparing.",
               "Single and two columns are a pair: 1 and 2, with the same modifiers.",
               "Merged", {"osx": "1, with Cmd and the modifier for special characters.",
-                         "other": "1, with the modifier that opens menus and Shift."}),
+                         "other": "1, with the modifier that opens menus and Shift."},
+              clash={"windows": "With more than one keyboard language, Windows may switch "
+                     "language when you press Alt+Shift. If it does, change the language "
+                     "shortcut in Windows' settings, or press Skip."}),
         Skill("focus_group_1", "Go to the first column",
               "Moves the keyboard to the first column.",
               "Switch between side-by-side files without the mouse.",

@@ -179,6 +179,22 @@ class DrillTests(unittest.TestCase):
         wrong = edits.delete_line(d.start)
         self.assertEqual(drills.wrong_turn(d, wrong, SKILLS), "delete_line")
 
+    def test_goto_suggestions_list_only_the_file_or_function_asked_for(self):
+        # "app" lists app.py and app.js: a learner typing the suggested letters
+        # must land on the right file
+        files = sorted(drills.PROJECT)
+        symbols = drills._symbols_in(files)
+        for track, _, _ in drills.TRACKS:
+            for seed in SEEDS:
+                for skill_id, names in (("goto_anything", files),
+                                        ("goto_symbol_in_project", symbols)):
+                    d = drills.generate(skill_id, seed, 0, track)
+                    typed = [p[1] for p in d.play if p[0] == "type"][0]
+                    listed = [n for n in names if drills._fuzzy(typed, n)]
+                    with self.subTest(skill=skill_id, track=track, seed=seed, typed=typed):
+                        self.assertTrue(listed == [typed] or len(listed) == 1 or typed in names,
+                                        listed)
+
     def test_changes_are_apart_so_each_is_its_own_change(self):
         # Sublime Text makes one change of lines next to each other: Revert
         # would take both back
@@ -419,6 +435,46 @@ class Player:
 
 
 class FlowTests(unittest.TestCase):
+
+    def start_first_step(self, forgiving):
+        p = Player(platform="windows")
+        p.coach.forgiving = forgiving
+        p.act("chapter", "lines")
+        p.act("next")
+        self.assertEqual(p.coach.screen, "step")
+        return p
+
+    def test_where_untried_a_right_result_counts_however_it_was_made(self):
+        # Windows hasn't been played with real key presses: the right text,
+        # even with no command heard, passes, and the keys aren't questioned
+        p = self.start_first_step(forgiving=True)
+        p.coach.changed(p.coach.drill.expected.copy(), [])
+        self.assertTrue(p.coach.rep_done)
+        self.assertIsNone(p.coach.feedback["keyed"])
+        self.assertEqual(p.coach.progress["stats"]["other"], 0)
+
+    def test_elsewhere_a_right_result_without_the_shortcut_is_by_hand(self):
+        p = self.start_first_step(forgiving=False)
+        p.coach.changed(p.coach.drill.expected.copy(), [])
+        self.assertFalse(p.coach.rep_done)
+        self.assertEqual(p.coach.feedback["kind"], "hand")
+
+    def test_where_untried_a_wrong_turn_says_how_to_move_on(self):
+        p = self.start_first_step(forgiving=True)
+        wrong = p.coach.drill.start.copy()
+        wrong.lines = ["something else"] + wrong.lines
+        p.coach.changed(wrong, [])
+        html = render.render(p.coach)
+        self.assertIn("tried on Windows", html)
+        self.assertIn("subl:sublime_tutor_action", html)
+
+    def test_report_a_problem_names_the_shortcut(self):
+        p = self.start_first_step(forgiving=False)
+        p.coach.action("report")
+        effects = [e for e in p.coach.take_effects() if e["do"] == "report"]
+        self.assertEqual(effects[0]["skill"], p.coach.skill.id)
+        self.assertEqual(effects[0]["chapter"], "lines")
+        self.assertIn("Report a problem", render.render(p.coach))
 
     def test_a_whole_chapter_on_every_platform(self):
         for platform in keys.PLATFORMS:
