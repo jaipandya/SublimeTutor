@@ -118,6 +118,7 @@ class Session:
         self.phase = "home"
         self.commands = []
         self.presses = []
+        self.starting = {}  # command name -> when it started
         self.loading = False
         self.check_pending = False
         self.token = 0
@@ -180,6 +181,7 @@ class Session:
         buffer = effect["buffer"]
         self.loading = True
         self.token += 1
+        forget_jumps(self.window)
         view.set_read_only(False)
         view.run_command("sublime_tutor_replace", {
             "text": buffer.text() if buffer.lines != [""] else "",
@@ -438,15 +440,22 @@ class Session:
     def pressed(self, skill_id):
         self.presses.append((skill_id, time.time()))
 
+    def command_starting(self, name):
+        self.starting[name] = time.time()
+
     def command_ran(self, name, args, window_command=False):
         if self.loading or name.startswith("sublime_tutor"):
             return
         now = time.time()
+        # Measure from when the command started: one that waits for the
+        # learner (Paste from history's list) reports long after its keys
+        began = self.starting.pop(name, now)
         keyed = False
         for skill_id, at in self.presses:
-            if now - at <= PRESS_WINDOW and self.coach.shortcuts.matches(skill_id, name, args):
+            if 0 <= began - at <= PRESS_WINDOW and \
+                    self.coach.shortcuts.matches(skill_id, name, args):
                 keyed = True
-        self.presses = [(s, t) for s, t in self.presses if now - t <= PRESS_WINDOW]
+        self.presses = [(s, t) for s, t in self.presses if began - t <= PRESS_WINDOW]
         if not keyed and window_command:
             # Keys pressed inside a panel never reach the practice file's
             # observers, so a window command's keys can't be seen: unknown
@@ -665,5 +674,32 @@ def adopt():
                 session.failed("unstage after reload")
 
 
+def forget_jumps(window):
+    """Start the tutor window's jump history afresh.
+
+    Each exercise stands alone: Jump back shouldn't go to where an earlier
+    exercise left the cursor, or to a file it opened. Sublime Text keeps the
+    history per window, in Default/history_list.py. Clear it before the
+    exercise places its cursor, so that place is the first one recorded.
+    """
+    try:
+        from Default import history_list
+        history_list.jump_history_dict.pop(window.id(), None)
+    except Exception:  # an older or changed Default package: leave it be
+        pass
+
+
 def forget(window_id):
     SESSIONS.pop(window_id, None)
+
+
+def shutdown():
+    """The plugin is unloading (an upgrade, or the package was disabled).
+
+    Stop every session: their timers check the window's owner, and stop. The
+    tutor windows stay open; a reload adopts them again.
+    """
+    for session in list(SESSIONS.values()):
+        if session.window.is_valid() and session.current():
+            session.window.settings().erase("sublime_tutor_owner")
+    SESSIONS.clear()

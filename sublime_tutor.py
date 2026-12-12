@@ -22,6 +22,10 @@ def plugin_loaded():
     driver.adopt()
 
 
+def plugin_unloaded():
+    driver.shutdown()
+
+
 class SublimeTutorCommand(sublime_plugin.WindowCommand):
     """Open the tutor, or bring its window to the front."""
 
@@ -77,6 +81,15 @@ class SublimeTutorListener(sublime_plugin.EventListener):
         if key == "sublime_tutor.phase":
             matches = bool(session) and view == session.practice and session.phase == operand
             return matches if operator == sublime.OP_EQUAL else not matches
+        return None
+
+    def on_text_command(self, view, name, args):
+        # When a command starts: Paste from history waits in its list until
+        # the learner picks, and only then reports that it ran
+        if view.settings().get("sublime_tutor_practice"):
+            session = driver.session_for_view(view)
+            if session and view == session.practice:
+                session.command_starting(name)
         return None
 
     def on_post_text_command(self, view, name, args):

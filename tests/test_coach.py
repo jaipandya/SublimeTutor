@@ -179,6 +179,15 @@ class DrillTests(unittest.TestCase):
         wrong = edits.delete_line(d.start)
         self.assertEqual(drills.wrong_turn(d, wrong, SKILLS), "delete_line")
 
+    def test_changes_are_apart_so_each_is_its_own_change(self):
+        # Sublime Text makes one change of lines next to each other: Revert
+        # would take both back
+        for track, _, _ in drills.TRACKS:
+            for seed in SEEDS:
+                rows = drills._changed(random.Random(seed), track)[3]
+                with self.subTest(track=track, seed=seed):
+                    self.assertTrue(all(b - a >= 2 for a, b in zip(rows, rows[1:])), rows)
+
     def test_an_unchanged_text_is_never_called_a_wrong_turn(self):
         # Opening the Find panel, or moving the cursor, leaves the text as it
         # was: no shortcut can be named from that

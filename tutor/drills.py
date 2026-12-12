@@ -1784,7 +1784,12 @@ def _changed(rng, track):
     saved = PROJECT[defs].split("\n")[:-1]
     current = list(saved)
     body = [i for i, l in enumerate(saved) if l.startswith("    ")]
-    rows = sorted(rng.sample(body, 3))
+    # Changed lines next to each other are one change to Sublime Text: Revert
+    # takes both back, and Next change stops once. Keep a line between them
+    while True:
+        rows = sorted(rng.sample(body, 3))
+        if all(b - a >= 2 for a, b in zip(rows, rows[1:])):
+            break
     for r in rows:
         current[r] = current[r] + "  # changed" if not defs.endswith(".js") else \
             current[r] + "  // changed"
