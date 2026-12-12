@@ -1,6 +1,8 @@
 # Keep development files out of the archives Package Control installs from
 /.github            export-ignore
-/source             export-ignore
+/docs              export-ignore
+# The coach reads source/shortcuts.json, so only the lesson sources stay out
+/source/tutorial    export-ignore
 /tests              export-ignore
 /tools              export-ignore
 /.gitattributes     export-ignore

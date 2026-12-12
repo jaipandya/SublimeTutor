@@ -2,6 +2,7 @@
 import ast
 import os
 import re
+import subprocess
 import unittest
 
 from support import ROOT, read, repo_path, sublime_json, tutorial
@@ -132,6 +133,46 @@ class ResourceFileTests(unittest.TestCase):
     def test_unpacked_install(self):
         # The lessons must be real files on disk, so the package is not zipped
         self.assertTrue(os.path.isfile(repo_path(".no-sublime-package")))
+
+    def installed_files(self):
+        """The files Package Control installs: tracked, and not export-ignore."""
+        try:
+            tracked = subprocess.run(["git", "ls-files", "-z"], cwd=ROOT, check=True,
+                                     capture_output=True).stdout.decode().split("\0")
+        except (OSError, subprocess.CalledProcessError):
+            self.skipTest("git is not available")
+        tracked = [f for f in tracked if f]
+        paths = set(tracked)
+        for f in tracked:
+            parts = f.split("/")
+            paths |= {"/".join(parts[:i]) for i in range(1, len(parts))}
+        result = subprocess.run(["git", "check-attr", "export-ignore", "--stdin", "-z"], cwd=ROOT,
+                                input="\0".join(sorted(paths)).encode(), capture_output=True,
+                                check=True).stdout.decode().split("\0")
+        ignored = {result[i] for i in range(0, len(result) - 2, 3) if result[i + 2] == "set"}
+        return {f for f in tracked
+                if not any("/".join(f.split("/")[:i]) in ignored
+                           for i in range(1, f.count("/") + 2))}
+
+    def test_install_holds_every_file_the_plugin_reads(self):
+        installed = self.installed_files()
+        needed = {"sublime_tutor.py", ".python-version", ".no-sublime-package", "messages.json",
+                  "Main.sublime-menu", "Default.sublime-commands", "Example.sublime-keymap",
+                  "Sublime Tutor.sublime-settings"}
+        needed |= {"Default (%s).sublime-keymap" % n for n in ("OSX", "Windows", "Linux")}
+        needed |= {os.path.relpath(p, ROOT).replace(os.sep, "/") for p in self.plugin_files()}
+        needed |= set(sublime_json.load(repo_path("messages.json")).values())
+        # Resources the coach loads by name: "Packages/%s/<path>" % PACKAGE
+        for path in self.plugin_files():
+            needed |= set(re.findall(r'"Packages/%s/([^"]+)"', read(path)))
+        self.assertTrue(needed)
+        self.assertEqual(sorted(needed - installed), [])
+
+    def test_install_leaves_out_development_files(self):
+        installed = self.installed_files()
+        for prefix in ("tests/", "tools/", "docs/", "source/tutorial/", ".github/"):
+            with self.subTest(folder=prefix):
+                self.assertEqual([f for f in installed if f.startswith(prefix)], [])
 
     def plugin_files(self):
         files = [repo_path("sublime_tutor.py")]
