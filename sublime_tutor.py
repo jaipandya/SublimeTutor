@@ -97,11 +97,14 @@ class SublimeTutorListener(sublime_plugin.EventListener):
         # Opening the command palette or Goto Anything runs no command that
         # plugins hear about, but its input field becomes active
         element = view.element()
+        session = driver.session_for(view.window() or sublime.active_window())
+        if not session:
+            return
         if element in driver.OVERLAY_INPUTS:
-            window = sublime.active_window()
-            session = driver.session_for(window)
-            if session:
-                session.overlay_opened(element, view)
+            session.overlay_opened(element, view)
+        elif element is None:
+            # A file has the keyboard again: the overlay is closed
+            session.overlay_open = False
 
     def on_selection_modified(self, view):
         # Goto Line and jumps move the cursor without running a text command

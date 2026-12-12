@@ -970,9 +970,13 @@ def _inside_brackets(line):
 
 
 def _free_columns(line, o, c):
-    """Columns inside the pair (o, c) that are not inside a smaller pair in it."""
+    """Columns inside the pair (o, c) that are not inside or next to a smaller pair.
+
+    A cursor right before an inner bracket, or right after one, counts as
+    inside that pair in Sublime Text.
+    """
     inner = [(a, b) for a, b in edits._bracket_pairs(line) if o < a and b < c]
-    return [col for col in range(o + 1, c) if not any(a < col <= b for a, b in inner)]
+    return [col for col in range(o + 1, c) if not any(a <= col <= b + 1 for a, b in inner)]
 
 
 def expand_to_brackets(rng, level, track):
@@ -991,8 +995,14 @@ def _plain_strings(line):
 
     `%d`, `$host` or `{name}` inside a string are scopes of their own.
     """
+    # Not inside brackets, such as a Dockerfile's CMD ["node", "app.js"]: there
+    # the whole list is the scope
     return [(s, e) for s, e in edits._string_spans(line)
-            if e - s > 4 and not any(c in line[s:e] for c in "%${}\\")]
+            if e - s > 4 and not any(c in line[s:e] for c in "%${}\\")
+            and not (line.lstrip().split(" ")[0] in DOCKER_LISTS and "[" in line[:s])]
+
+
+DOCKER_LISTS = ("CMD", "ENTRYPOINT", "RUN", "SHELL", "VOLUME")
 
 
 def expand_to_scope(rng, level, track):
@@ -1751,7 +1761,8 @@ def fold_all(rng, level, track):
     drill = _fold_drill("fold_all", rng, track,
                         "Fold every function in the file at once, to see just their names.",
                         [("skill", "fold_all")], None)
-    drill.target = {"min_folds": len(drill.stage["blocks"])}
+    # More than one fold at once (the editor may fold a little differently)
+    drill.target = {"min_folds": 2}
     return drill
 
 
@@ -2055,7 +2066,12 @@ def wrong_turn(drill, buffer, skills):
     """If the buffer is what another shortcut would have made, name it.
 
     Lets the coach say "that was Duplicate Line" instead of just "not quite".
+    Only a changed text can tell: opening a panel or moving the cursor
+    leaves the text as it was, and so would every shortcut that only moves
+    or selects.
     """
+    if buffer.same_text(drill.start):
+        return None
     for other in skills:
         if other == drill.skill:
             continue

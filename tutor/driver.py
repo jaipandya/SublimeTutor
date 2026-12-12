@@ -22,6 +22,7 @@ TABLE_RESOURCE = "Packages/%s/source/shortcuts.json" % PACKAGE
 MARKS = "sublime_tutor_marks"
 PRESS_WINDOW = 1.0   # seconds between a key press and its command
 KEYBOARD_CHECK_MS = 250
+AFTER_PASS_MS = 1200  # how long a panel stays open after an exercise passes
 # Input fields of overlays, and the command that opened them
 OVERLAY_INPUTS = {"command_palette:input": "command_palette", "goto_anything:input": "goto"}
 # The tutor window: the practice file on the left, the coach on the right
@@ -170,6 +171,11 @@ class Session:
     def _effect_load(self, effect):
         self.last_load = effect
         self._unstage()
+        # A panel or overlay from the last exercise would take the keys
+        if self.window.active_panel():
+            self.window.run_command("hide_panel")
+        self.window.run_command("hide_overlay")
+        self.overlay_open = False
         view = self.practice
         buffer = effect["buffer"]
         self.loading = True
@@ -213,13 +219,26 @@ class Session:
     def _effect_mark(self, effect):
         self._marks(effect["rows"], effect["note"], good=effect["good"])
         if effect["good"]:
-            # Done: close a Find panel or overlay, and any project file a Goto
-            # opened, so the keys go to the practice file again
-            if self.window.active_panel():
-                self.window.run_command("hide_panel")
-            self.window.run_command("hide_overlay")
-            self._unstage()
-            self.window.focus_view(self.practice)
+            # Done. An exercise often passes while the learner is still typing:
+            # the Find panel selects the match before Return. Their next keys
+            # mustn't change the file, so it is read-only until the next
+            # exercise loads, and the panel closes a moment later, not under
+            # their fingers. The next load puts the window back.
+            self.practice.set_read_only(True)
+            if self.staged:
+                # A window exercise ends on a key press, not typing: put the
+                # window back now, so Return reaches the coach
+                self._unstage()
+                self.window.focus_view(self.practice)
+            token = self.token
+
+            def tidy():
+                if self.token == token and self.alive():
+                    if self.window.active_panel():
+                        self.window.run_command("hide_panel")
+                    self.window.run_command("hide_overlay")
+                    self.window.focus_view(self.practice)
+            sublime.set_timeout(tidy, AFTER_PASS_MS)
 
     # ----- window exercises: a stage of tabs and columns, and putting it back
 
@@ -381,6 +400,8 @@ class Session:
 
         Goto Symbol and Goto Line are Goto Anything opened with @ or : typed in.
         """
+        self.overlay_open = True
+
         def record():
             if OVERLAY_INPUTS[element] == "command_palette":
                 args = {"overlay": "command_palette"}
@@ -472,7 +493,14 @@ class Session:
         return state
 
     def _goto_state(self):
-        view = self.window.active_view()
+        window = self.window
+        view = window.active_view()
+        if getattr(self, "overlay_open", False) or (
+                view is not None and view == window.transient_view_in_group(
+                    window.active_group())):
+            # Goto Anything previews files and lines as you type: nothing has
+            # been opened until Return
+            return {"file": "", "row": -1}
         if view is None or view == self.practice:
             sel = self.practice.sel()
             return {"file": None, "row": self.practice.rowcol(sel[0].b)[0] if len(sel) else 0}

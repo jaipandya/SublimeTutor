@@ -171,6 +171,18 @@ class DrillTests(unittest.TestCase):
         wrong = edits.delete_line(d.start)
         self.assertEqual(drills.wrong_turn(d, wrong, SKILLS), "delete_line")
 
+    def test_an_unchanged_text_is_never_called_a_wrong_turn(self):
+        # Opening the Find panel, or moving the cursor, leaves the text as it
+        # was: no shortcut can be named from that
+        for skill_id in ("find", "use_selection_for_find", "expand_to_line", "goto_line"):
+            for seed in SEEDS[:5]:
+                d = drills.generate(skill_id, seed)
+                moved = d.start.copy()
+                moved.sels = [((0, 0), (0, 0))]
+                with self.subTest(skill=skill_id, seed=seed):
+                    self.assertIsNone(drills.wrong_turn(d, d.start.copy(), SKILLS))
+                    self.assertIsNone(drills.wrong_turn(d, moved, SKILLS))
+
     def test_tracks_are_offered_in_order(self):
         self.assertEqual([t[0] for t in drills.TRACKS], ["python", "web", "ops", "mix"])
 
