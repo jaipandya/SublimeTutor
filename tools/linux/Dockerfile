@@ -5,18 +5,19 @@ FROM ubuntu:24.04
 ARG BUILD=4215
 RUN apt-get update \
  && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
-      ca-certificates curl xz-utils python3 xvfb xdotool openbox imagemagick \
-      libgtk-3-0t64 fonts-dejavu-core dbus-x11 \
- && rm -rf /var/lib/apt/lists/*
-RUN arch="$(dpkg --print-architecture | sed 's/amd64/x64/')" \
+      ca-certificates curl xz-utils python3 xvfb xdotool scrot \
+      libgtk-3-0t64 fonts-dejavu-core \
+ && arch="$(dpkg --print-architecture | sed 's/amd64/x64/')" \
  && curl -fsSL "https://download.sublimetext.com/sublime_text_build_${BUILD}_${arch}.tar.xz" \
-    | tar -xJ -C /opt
+    | tar -xJ -C /opt \
+ # Sublime Text draws without OpenGL, prints nothing and needs no PostScript:
+ # leave out what the X server and GTK pull in for those (about 300 MB)
+ && dpkg --remove --force-depends libllvm20 mesa-libgallium libgs10 libgs-common \
+      poppler-data fonts-urw-base35 libspectre1 \
+ && rm -rf /var/lib/apt/lists/* /usr/share/doc /usr/share/man
 
 RUN useradd --create-home tutor
 USER tutor
-# A window manager with no key bindings of its own, so every key reaches
-# Sublime Text
-COPY --chown=tutor rc.xml /home/tutor/.config/openbox/rc.xml
 COPY --chown=tutor run.sh /home/tutor/run.sh
 ENV DISPLAY=:99
 WORKDIR /home/tutor

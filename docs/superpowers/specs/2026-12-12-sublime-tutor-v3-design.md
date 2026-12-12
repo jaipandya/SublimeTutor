@@ -276,9 +276,11 @@ cost several tries to find.
   count the step as done once the coach is on the next one.
 - "activate" times out while Paste from history shows its native menu; send
   the arrow keys without it.
-- On Linux the test runs in Docker (tools/linux_live_test.sh): Xvfb,
-  openbox with no key bindings of its own, xdotool, and Sublime Text for
-  Linux of the same build. It works on its own copy of the package, so its
+- On Linux the test runs in Docker (tools/linux_live_test.sh): Xvfb with no
+  window manager (xdotool focuses and sizes the window itself), scrot for
+  screenshots, and Sublime Text for Linux of the same build. Leaving out
+  the OpenGL and PostScript libraries the X server and GTK pull in halves
+  the image, to about 600 MB. It works on its own copy of the package, so its
   plugin reloads don't reach a Sublime Text running on the host.
 
 ### Platform findings (build 4215)

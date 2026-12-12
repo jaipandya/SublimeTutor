@@ -1,4 +1,4 @@
-# Start an X server, a window manager and Sublime Text, with a copy of the
+# Start an X server and Sublime Text, with a copy of the
 # package from /package (the repository: the copy keeps the test's plugin
 # reloads away from a Sublime Text running outside), then play the chapters:
 #   run.sh CHAPTER:TRACK [CHAPTER:TRACK ...] [-- live_test.py options]
@@ -7,13 +7,14 @@ PACKAGES=~/.config/sublime-text/Packages
 mkdir -p "$PACKAGES/User" /tmp/shots
 cp -r /package ~/package && rm -rf ~/package/.git
 ln -sfn ~/package "$PACKAGES/Sublime Tutor"
+# A debugging plugin, if one is given (tools/linux_live_test.sh with PROBE)
+[ -d /probe ] && cp -r /probe "$PACKAGES/ZZProbe"
 # No update checks or nags in the way of the keys
 echo '{"update_check": false, "hot_exit": "disabled", "remember_workspace": false}' \
   > "$PACKAGES/User/Preferences.sublime-settings"
 
 Xvfb :99 -screen 0 1600x1000x24 -nolisten tcp >/dev/null 2>&1 &
 sleep 1
-openbox >/dev/null 2>&1 &
 /opt/sublime_text/sublime_text >/tmp/sublime.log 2>&1 &
 for _ in $(seq 1 60); do
   xdotool search --class sublime_text >/dev/null 2>&1 && break

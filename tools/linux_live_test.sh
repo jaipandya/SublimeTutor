@@ -15,7 +15,10 @@ if [ $# = 0 ]; then
          goto:ops panes:mix folding:python power:web
 fi
 docker build -q -t sublime-tutor-linux tools/linux >/dev/null
-docker run --rm -v "$PWD:/package:ro" -v "$SHOTS:/shots" sublime-tutor-linux "$@"
+PROBE_MOUNT=()
+[ -n "${PROBE:-}" ] && PROBE_MOUNT=(-v "$PROBE:/probe:ro")
+docker run --rm -v "$PWD:/package:ro" -v "$SHOTS:/shots" ${PROBE_MOUNT[@]+"${PROBE_MOUNT[@]}"} \
+  sublime-tutor-linux "$@"
 status=$?
 echo "Screenshots: $SHOTS"
 exit $status

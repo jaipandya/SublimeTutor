@@ -231,7 +231,7 @@ class Live:
             self.window_id = ids[0]
         path = os.path.join(self.shots, "%02d-%s.png" % (len(self.shot_names), name))
         if PLATFORM == "linux":
-            subprocess.run(["import", "-window", "root", path], check=True)
+            subprocess.run(["scrot", "--overwrite", path], check=True, capture_output=True)
             return
         subprocess.run(["screencapture", "-x", "-o", "-l" + self.window_id, path], check=True)
 
@@ -395,6 +395,10 @@ class Live:
             # command that does it would close a panel opened by the script
             for i, step in enumerate(steps):
                 if step[0] == "skill":
+                    if i and steps[i - 1][0] == "key":
+                        # Let what the key started finish, as a person would
+                        # watch it: Find in Files searches after Return
+                        time.sleep(0.8)
                     self.press_skill(step[1], step[2] if len(step) > 2 else 1, front=i == 0)
                 elif step[0] == "key":
                     if i and steps[i - 1][0] == "skill":
@@ -458,11 +462,12 @@ class Live:
 
 
 def raise_window():
-    """Bring the tutor window to the front (Linux, with a window manager)."""
+    """Give the tutor window the keyboard (Linux: an X server with no window manager)."""
     ids = subprocess.run(["xdotool", "search", "--name", "Practice project"],
                          capture_output=True, text=True).stdout.split()
     if ids:
-        subprocess.run(["xdotool", "windowactivate", "--sync", ids[0]], capture_output=True)
+        subprocess.run(["xdotool", "windowraise", ids[0], "windowfocus", "--sync", ids[0]],
+                       capture_output=True)
         # The whole screen, as a learner would have it
         subprocess.run(["xdotool", "windowmove", ids[0], "0", "0", "windowsize", ids[0],
                         "100%", "100%"], capture_output=True)
@@ -477,8 +482,8 @@ TAKEN_ON_MAC = {"expand_to_scope", "auto_complete", "replace_all"}
 def taken(skill_id):
     """Whether another app takes this shortcut's keys, so the test runs it.
 
-    On Linux the test has an X server and a window manager without key
-    bindings of its own: nothing else takes any keys.
+    On Linux the test has an X server of its own, with no window manager or
+    desktop: nothing else takes any keys.
     """
     return PLATFORM == "osx" and skill_id in TAKEN_ON_MAC
 
