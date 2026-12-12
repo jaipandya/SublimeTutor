@@ -63,7 +63,7 @@ class SublimeTutorLiveStateCommand(sublime_plugin.WindowCommand):
 
 
 WINDOW_COMMANDS = {"focus_group", "move_to_group", "set_layout", "show_panel", "hide_panel",
-                   "show_overlay", "next_view", "prev_view", "toggle_side_bar"}
+                   "show_overlay", "next_view", "prev_view", "toggle_side_bar", "replace_all"}
 
 
 class SublimeTutorLiveRunCommand(sublime_plugin.WindowCommand):

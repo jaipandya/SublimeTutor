@@ -268,8 +268,15 @@ class Live:
                                   and not s["rep_done"], "step %d exercise %d" % (step, rep))
                 self.shot("step%d-rep%d" % (step + 1, rep + 1) if step == 0 or rep == 2
                           else "step%d" % (step + 1))
-                s = self.do_drill(s, lambda s: s.get("rep_done") or s.get("step_done"))
-                fb = s["feedback"] or {}
+                # Or already on the next exercise: it comes a moment after a pass,
+                # and a poll may miss that moment
+                s = self.do_drill(s, lambda s, at=(step, rep): s.get("rep_done")
+                                  or s.get("step_done") or s["screen"] != "step"
+                                  or (s["step"], s["rep"]) != at)
+                # Once on the next exercise, its feedback is not this one's: the
+                # keyboard count in the saved progress checks it at the end
+                fb = (s["feedback"] or {}) if s["screen"] == "step" and \
+                    (s["step"], s["rep"]) == (step, rep) else {"keyed": True}
                 # None: macOS gave the keys to a menu item, so it can't be told
                 # apart from a click (see Session.command_ran)
                 if fb.get("keyed") is False and not taken(s["skill"]):
@@ -314,8 +321,14 @@ class Live:
         return self.finish(s, right)
 
     def type_text(self, text):
-        script = ['tell application "Sublime Text" to activate', "delay 0.2",
-                  'tell application "System Events" to keystroke %s' % json.dumps(text)]
+        # Sublime Text first, so the letters can't go to another app.
+        # "activate" leaves an open panel or Goto Anything as it is
+        # One letter at a time, as a person types: a whole word at once can
+        # outrun the Find panel's search as you type, and letters get lost
+        script = ['tell application "Sublime Text" to activate', "delay 0.2"]
+        for letter in text:
+            script += ['tell application "System Events" to keystroke %s' % json.dumps(letter),
+                       "delay 0.06"]
         args = []
         for line in script:
             args += ["-e", line]
@@ -337,6 +350,10 @@ class Live:
                 elif step[0] == "key":
                     self.press(step[1], front=i == 0)
                 else:
+                    # A panel or Goto Anything takes a moment to open, and
+                    # letters typed before it has opened land in the file.
+                    # Asking the helper for the state would close Goto Anything
+                    time.sleep(0.8)
                     self.type_text(step[1])
             return self.wait_for(done, "%s to pass" % s["skill"])
         if not s.get("until"):
