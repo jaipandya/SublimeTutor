@@ -98,6 +98,7 @@ Requirements
 
 Sublime Text 4, build 4213 or later. You can download it from
 https://www.sublimetext.com/download.
+On an older build, Sublime Tutor says so instead of starting.
 
 Every shortcut has been checked against the key bindings that ship with
 Sublime Text 4 (build 4215), and every exercise against the real commands.

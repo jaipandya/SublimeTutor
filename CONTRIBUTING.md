@@ -146,7 +146,8 @@ keep 2.x. `"tags": true` takes the highest plain version tag, which would be
 
 4. Only once that change is merged, tag the tip of `main` `3.0.0` and push
    it. While the channel still says `">=4000", "tags": true`, a `3.0.0` tag
-   would be offered to builds 4000 to 4212, which can't run it. Fix
+   would be offered to builds 4000 to 4212, where it would only say that
+   it needs a newer build (see `MIN_BUILD` in `sublime_tutor.py`). Fix
    anything the review finds on `main` before this tag exists.
 
 Before step 1, check what that review will see: `st_package_reviewer`

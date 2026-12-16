@@ -17,9 +17,27 @@ import sublime_plugin  # noqa: E402
 
 from .tutor import driver  # noqa: E402
 
+# Sublime Tutor 3 is written and tested for this build and later. Package
+# Control serves 2.x to older builds; this covers a git install or an early
+# tag, so an older build gets a message instead of a coach that may break.
+MIN_BUILD = 4213
+
+
+def supported():
+    return int(sublime.version()) >= MIN_BUILD
+
+
+def explain_old_build():
+    sublime.message_dialog(
+        "Sublime Tutor 3 needs Sublime Text 4, build {} or later. This is "
+        "build {}.\n\nPlease update Sublime Text from "
+        "https://www.sublimetext.com/download, then start Sublime Tutor "
+        "again.".format(MIN_BUILD, sublime.version()))
+
 
 def plugin_loaded():
-    driver.adopt()
+    if supported():
+        driver.adopt()
 
 
 def plugin_unloaded():
@@ -30,6 +48,9 @@ class SublimeTutorCommand(sublime_plugin.WindowCommand):
     """Open the tutor, or bring its window to the front."""
 
     def run(self):
+        if not supported():
+            explain_old_build()
+            return
         driver.start()
 
 
@@ -37,6 +58,9 @@ class SublimeTutorActionCommand(sublime_plugin.WindowCommand):
     """A coach action: next, hint, reset, skip, home, answer, review, practice."""
 
     def run(self, name, arg=None):
+        if not supported():
+            explain_old_build()
+            return
         session = driver.session_for(self.window)
         if session:
             session.action(name, arg)
@@ -44,6 +68,8 @@ class SublimeTutorActionCommand(sublime_plugin.WindowCommand):
             driver.start().action(name, arg)
 
     def is_enabled(self, name=None, arg=None):
+        if not supported():
+            return False
         return name in ("review", "practice") or driver.session_for(self.window) is not None
 
 
@@ -109,10 +135,10 @@ class SublimeTutorListener(sublime_plugin.EventListener):
     def on_activated(self, view):
         # Opening the command palette or Goto Anything runs no command that
         # plugins hear about, but its input field becomes active
-        element = view.element()
         session = driver.session_for(view.window() or sublime.active_window())
         if not session:
             return
+        element = view.element()
         if element in driver.OVERLAY_INPUTS:
             session.overlay_opened(element, view)
         elif element == "replace:input:replace":
