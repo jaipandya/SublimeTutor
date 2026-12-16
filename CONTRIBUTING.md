@@ -127,10 +127,10 @@ Version 3 needs Sublime Text 4 build 4213 or later, so builds 4000 to 4212
 keep 2.x. `"tags": true` takes the highest plain version tag, which would be
 3.x, so 2.x is offered to the older builds through a prefix:
 
-1. Merge `v3` into `main`; Package Control's automatic review checks the tip
-   of `main`, which must carry the new tag.
-2. Tag 2.0.1's commit again as `st4000-2.0.1`, and tag the tip of `main`
-   `3.0.0`. Push both tags.
+1. Merge `v3` into `main` and push it, without a 3.x tag. Package Control's
+   automatic review checks the tip of `main`; untagged, it only notes that
+   the latest version is behind, and no user is offered the new code yet.
+2. Tag 2.0.1's commit again as `st4000-2.0.1` and push that tag.
 3. Change the channel entry in `repository/s.json` of
    `sublimehq/package_control_channel`:
 
@@ -144,9 +144,17 @@ keep 2.x. `"tags": true` takes the highest plain version tag, which would be
 ]
 ```
 
+4. Only once that change is merged, tag the tip of `main` `3.0.0` and push
+   it. While the channel still says `">=4000", "tags": true`, a `3.0.0` tag
+   would be offered to builds 4000 to 4212, which can't run it. Fix
+   anything the review finds on `main` before this tag exists.
+
 Before step 1, check what that review will see: `st_package_reviewer`
 (`pip install st-package-reviewer`) on a `git archive` of the tree should
-report no failures.
+report no failures. The channel runs a newer reviewer,
+`kaste/st_package_reviewer`, with more rules (`rules.md` there lists them),
+such as key bindings without a context, a process started without hiding
+its window on Windows, and a missing Package Settings menu entry.
 
 Releases up to 1.0.8 used platform prefixes, such as `osx-1.0.8` and
 `win-1.0.8`, and target Sublime Text 3. Version 2.0.0 and later are written
