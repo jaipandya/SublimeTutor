@@ -34,6 +34,9 @@ small, real task, such as "duplicate this line" or "rename every `rows`",
 and watches you do it in the editor. It notices which keys you pressed, tells
 you when it worked, and moves on.
 
+You can also try it in your browser, without installing anything, at
+[sublimetutor.com](https://sublimetutor.com).
+
 
 How it teaches
 ---------------
