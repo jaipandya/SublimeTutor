@@ -32,6 +32,7 @@ popup
 raycast
 screenshot
 sql
+sublimetutor
 sysadmin
 tarball
 textmate
